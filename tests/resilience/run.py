@@ -271,6 +271,76 @@ def database_restart(platform: Platform) -> Result:
     return {"database_recovery_s": recovery, **seen.summary()}
 
 
+def _make(target: str, stdin: str | None = None) -> None:
+    result = subprocess.run(
+        ["make", "-C", str(ROOT), target], input=stdin, capture_output=True, text=True, check=False
+    )
+    if result.returncode != 0:
+        raise RuntimeError(f"make {target} failed: {result.stderr[-300:]}")
+
+
+def _served(platform: Platform, requests: int = 40) -> dict[str, int]:
+    observation = Observation()
+    with platform.http(platform.key("research-agents"), timeout=120) as client:
+        for _ in range(requests):
+            send(client, "chat-default", observation)
+    return dict(observation.served_by)
+
+
+def promote_and_roll_back(platform: Platform) -> Result:
+    """Move chat-default traffic to v2 through the catalog, then revert it."""
+    catalog = ROOT / "models" / "catalog" / "catalog.yaml"
+    original = catalog.read_text(encoding="utf-8")
+    promoted = original.replace(
+        "{deployment: chat-default-v1, weight: 90}", "{deployment: chat-default-v1, weight: 10}"
+    ).replace(
+        "{deployment: chat-default-v2, weight: 10}", "{deployment: chat-default-v2, weight: 90}"
+    )
+    if promoted == original:
+        raise RuntimeError("catalog weights are not the expected 90/10")
+    before = _served(platform)
+    try:
+        started = time.monotonic()
+        catalog.write_text(promoted, encoding="utf-8")
+        _make("render")
+        _make("deploy")
+        promote = round(time.monotonic() - started, 1)
+        after = _served(platform)
+    finally:
+        started = time.monotonic()
+        catalog.write_text(original, encoding="utf-8")
+        _make("render")
+        _make("deploy")
+        rollback = round(time.monotonic() - started, 1)
+    return {"served_before": before, "served_after_promotion": after,
+            "served_after_rollback": _served(platform), "promote_s": promote,
+            "rollback_s": rollback}  # fmt: skip
+
+
+def backup_and_restore(platform: Platform) -> Result:
+    """A key created after the backup must be gone after the restore; others work."""
+    started = time.monotonic()
+    _make("backup")
+    backup = round(time.monotonic() - started, 1)
+    marker = f"sk-marker-{int(time.time())}"
+    with platform.admin() as admin:
+        body = {"key": marker, "key_alias": marker[3:], "models": ["chat-small"]}
+        admin.post("/key/generate", json=body).raise_for_status()
+
+    def status(key: str) -> int:
+        with platform.http(key) as client:
+            return client.get("/v1/models").status_code
+
+    marker_before = status(marker)
+    started = time.monotonic()
+    _make("restore", stdin="llmops\n")
+    restore = round(time.monotonic() - started, 1)
+    wait_until(lambda: status(platform.key("research-agents")) == 200, timeout=300, interval=3)
+    return {"backup_s": backup, "restore_s": restore, "marker_key_before_restore": marker_before,
+            "marker_key_after_restore": status(marker),
+            "tenant_key_after_restore": status(platform.key("research-agents"))}  # fmt: skip
+
+
 SCENARIOS: tuple[Callable[[Platform], Result], ...] = (
     delete_one_of_two_replicas,
     delete_single_replica,
@@ -283,6 +353,8 @@ SCENARIOS: tuple[Callable[[Platform], Result], ...] = (
     invalid_model_deployment,
     cache_outage,
     database_restart,
+    promote_and_roll_back,
+    backup_and_restore,
 )
 
 
