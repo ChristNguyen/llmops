@@ -37,3 +37,44 @@ kind: Namespace
 metadata:
   name: cnpg-system
   labels: {pod-security.kubernetes.io/enforce: baseline}
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: observability
+  # node-exporter and the log collector need host access
+  labels:
+    pod-security.kubernetes.io/enforce: privileged
+    llmops.io/gateway-routes: "true"
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: identity
+  labels:
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/warn: restricted
+    llmops.io/gateway-routes: "true"
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: llm-apps
+  labels:
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/warn: restricted
+    llmops.io/gateway-routes: "true"
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: keda
+  labels: {pod-security.kubernetes.io/enforce: restricted}
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: argocd
+  labels:
+    pod-security.kubernetes.io/enforce: baseline
+    llmops.io/gateway-routes: "true"

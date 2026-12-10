@@ -1,0 +1,11 @@
+fullnameOverride: argocd
+dex: {enabled: false}
+notifications: {enabled: false}
+applicationSet: {replicas: 0}
+configs:
+  params: {server.insecure: true}  # TLS terminates at the gateway
+  cm: {url: "https://argocd.llmops.localhost:8443"}
+controller: {resources: {requests: {cpu: 100m, memory: 384Mi}, limits: {memory: 1Gi}}}
+repoServer: {resources: {requests: {cpu: 50m, memory: 128Mi}, limits: {memory: 768Mi}}}
+server: {resources: {requests: {cpu: 50m, memory: 96Mi}, limits: {memory: 384Mi}}}
+redis: {resources: {requests: {cpu: 20m, memory: 64Mi}, limits: {memory: 192Mi}}}

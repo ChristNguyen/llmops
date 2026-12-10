@@ -41,6 +41,8 @@ prune_inference() {
     grep -qx "${name}" <<<"${wanted}" && continue
     log "removing ${name}: not part of ${profile}"
     kc -n llm-inference delete deploy,svc,pdb "${name}" --ignore-not-found
+    # only present once KEDA has been installed
+    kc -n llm-inference delete scaledobject "${name}" --ignore-not-found >/dev/null 2>&1 || true
   done
 }
 
@@ -62,7 +64,14 @@ scripts/models.sh publish "${profile}"
 log "application layer (${profile})"
 kc apply --server-side --force-conflicts -k "environments/${profile}" >/dev/null
 prune_inference
-for ns in llm-inference llm-gateway; do
+if [[ -f "environments/${profile}/needs-tenants" ]]; then
+  kc -n llm-gateway rollout status deploy/litellm --timeout=900s >/dev/null
+  log "tenants and keys"
+  scripts/tenants.sh
+  # the UI authenticates with its team's virtual key, which now exists
+  scripts/secrets.sh
+fi
+for ns in llm-inference llm-gateway identity llm-apps; do
   for d in $(kc -n "${ns}" get deploy -o name); do
     kc -n "${ns}" rollout status "${d}" --timeout=900s
   done

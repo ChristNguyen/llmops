@@ -8,4 +8,3 @@ namespaces:
 nativeHostIP: 192.168.5.2
 modelStoreURL: http://seaweedfs-s3.platform-data.svc.cluster.local:8333/models
 otelEnabled: false
-prometheusOperator: false

@@ -1,0 +1,73 @@
+# Identity-aware access to the gateway (requires Keycloak).
+#  /sso/v1/*  inference with a client-credentials JWT in x-id-token as well as a
+#             virtual key; the verified tenant claim is forwarded for logging.
+#  admin API  requires a platform-admin JWT in x-admin-token as well as an admin
+#             key, and the acting user is written to the access log.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata: {name: llm-api-sso, namespace: llm-gateway}
+spec:
+  parentRefs: [{name: llmops, namespace: envoy-gateway-system}]
+  hostnames: [api.llmops.localhost]
+  rules:
+    - matches: [{path: {type: PathPrefix, value: /sso/v1}}]
+      filters:
+        - type: URLRewrite
+          urlRewrite: {path: {type: ReplacePrefixMatch, replacePrefixMatch: /v1}}
+      backendRefs: [{name: litellm, port: 4000}]
+      timeouts: {request: 300s, backendRequest: 300s}
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata: {name: llm-api-sso, namespace: llm-gateway}
+spec:
+  targetRefs: [{group: gateway.networking.k8s.io, kind: HTTPRoute, name: llm-api-sso}]
+  jwt:
+    providers:
+      - name: keycloak
+        issuer: https://auth.llmops.localhost:8443/realms/llmops
+        remoteJWKS:
+          uri: http://keycloak.identity.svc.cluster.local:8080/realms/llmops/protocol/openid-connect/certs
+          backendRefs: [{name: keycloak, namespace: identity, port: 8080}]
+        extractFrom: {headers: [{name: x-id-token}]}
+        claimToHeaders: [{claim: tenant, header: x-tenant-id}]
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata: {name: llm-admin, namespace: llm-gateway}
+spec:
+  parentRefs: [{name: llmops, namespace: envoy-gateway-system}]
+  hostnames: [api.llmops.localhost]
+  rules:
+    - matches:
+        - path: {type: PathPrefix, value: /key}
+        - path: {type: PathPrefix, value: /team}
+        - path: {type: PathPrefix, value: /user}
+        - path: {type: PathPrefix, value: /spend}
+        - path: {type: PathPrefix, value: /global}
+        - path: {type: PathPrefix, value: /model}
+      backendRefs: [{name: litellm, port: 4000}]
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata: {name: llm-admin, namespace: llm-gateway}
+spec:
+  targetRefs: [{group: gateway.networking.k8s.io, kind: HTTPRoute, name: llm-admin}]
+  jwt:
+    providers:
+      - name: keycloak
+        issuer: https://auth.llmops.localhost:8443/realms/llmops
+        remoteJWKS:
+          uri: http://keycloak.identity.svc.cluster.local:8080/realms/llmops/protocol/openid-connect/certs
+          backendRefs: [{name: keycloak, namespace: identity, port: 8080}]
+        extractFrom: {headers: [{name: x-admin-token}]}
+        claimToHeaders: [{claim: preferred_username, header: x-admin-user}]
+  authorization:
+    defaultAction: Deny
+    rules:
+      - action: Allow
+        principal:
+          jwt:
+            provider: keycloak
+            claims:
+              - {name: realm_access.roles, valueType: StringArray, values: [platform-admin]}

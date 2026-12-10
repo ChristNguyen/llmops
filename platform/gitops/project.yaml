@@ -1,0 +1,16 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata: {name: llmops, namespace: argocd}
+spec:
+  description: Self-hosted LLM platform
+  sourceRepos: ["*"]
+  destinations: [{server: "https://kubernetes.default.svc", namespace: "*"}]
+  clusterResourceWhitelist: [{group: "*", kind: "*"}]
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata: {name: argocd, namespace: argocd}
+spec:
+  parentRefs: [{name: llmops, namespace: envoy-gateway-system}]
+  hostnames: [argocd.llmops.localhost]
+  rules: [{backendRefs: [{name: argocd-server, port: 80}]}]

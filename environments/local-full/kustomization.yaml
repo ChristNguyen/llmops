@@ -5,9 +5,19 @@ resources:
   - ../../platform/security/policies
   - ../../platform/gateway/envoy
   - ../../platform/gateway/litellm
+  - ../../platform/observability/monitoring
+  - ../../platform/observability/monitoring/native
+  - reference-grant.yaml
+  - ../../platform/identity/keycloak
+  - ../../platform/gateway/sso
+  - ../../platform/apps/open-webui
+  - ../../platform/observability/grafana
   - generated/inference.yaml
   - generated/native.yaml
 configMapGenerator:
   - name: litellm-config
     namespace: llm-gateway
     files: [config.yaml=generated/litellm-config.yaml]
+patches:
+  - path: patches/envoy-tracing.yaml
+  - path: patches/litellm-otel.yaml

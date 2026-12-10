@@ -106,3 +106,9 @@ def test_generated_files_are_up_to_date(profile: str) -> None:
     generated = ROOT / "environments" / profile / "generated"
     for name, content in rendered_files(load_catalog(CATALOG), _env(profile)).items():
         assert (generated / name).read_text(encoding="utf-8") == content, name
+
+
+def test_production_profile_keeps_the_client_facing_aliases() -> None:
+    path = ROOT / "environments" / "production-gpu" / "litellm-config.yaml"
+    production = {m["model_name"] for m in yaml.safe_load(path.read_text())["model_list"]}
+    assert production == set(load_catalog(CATALOG).aliases)

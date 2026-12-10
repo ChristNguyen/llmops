@@ -36,3 +36,45 @@ releases:
     namespace: platform-data
     values: platform/storage/valkey/values.yaml
     profiles: [local-minimal, local-full]
+  - name: kps
+    repo: https://prometheus-community.github.io/helm-charts
+    chart: kube-prometheus-stack
+    version: 94.7.1
+    namespace: observability
+    values: platform/observability/prometheus-stack.values.yaml
+    profiles: [local-minimal, local-full]
+  - name: loki
+    repo: https://grafana-community.github.io/helm-charts
+    chart: loki
+    version: 22.0.0
+    namespace: observability
+    values: platform/observability/loki.values.yaml
+    profiles: [local-full]
+  - name: tempo
+    repo: https://grafana-community.github.io/helm-charts
+    chart: tempo
+    version: 3.2.1
+    namespace: observability
+    values: platform/observability/tempo.values.yaml
+    profiles: [local-full]
+  - name: otel-collector
+    repo: https://open-telemetry.github.io/opentelemetry-helm-charts
+    chart: opentelemetry-collector
+    version: 0.184.3
+    namespace: observability
+    values: platform/observability/otel-collector.values.yaml
+    profiles: [local-full]
+  - name: keda
+    repo: https://kedacore.github.io/charts
+    chart: keda
+    version: 2.21.1
+    namespace: keda
+    values: platform/observability/keda.values.yaml
+    profiles: [local-full]
+  - name: argocd
+    repo: https://argoproj.github.io/argo-helm
+    chart: argo-cd
+    version: 10.20.9
+    namespace: argocd
+    values: platform/gitops/argocd.values.yaml
+    profiles: [local-full]

@@ -1,0 +1,122 @@
+# Chat UI. Talks only to the gateway, with the "apps" team key.
+# License: Open WebUI License (BSD-3 based with a branding clause); see
+# docs/security/licensing.md before rebranding or exceeding 50 users.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: open-webui-data, namespace: llm-apps}
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 5Gi}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: open-webui, namespace: llm-apps, labels: {app.kubernetes.io/name: open-webui}}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app.kubernetes.io/name: open-webui}}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: open-webui}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: open-webui
+          image: ghcr.io/open-webui/open-webui:v0.14.0@sha256:91698f9fdb11b70a07db780f95a1d4dd06ffdfa36a0830424bb0ff4312e12c10
+          env:
+            - {name: WEBUI_URL, value: "https://chat.llmops.localhost:8443"}
+            - name: WEBUI_SECRET_KEY
+              valueFrom: {secretKeyRef: {name: open-webui, key: session-secret}}
+            - {name: OPENAI_API_BASE_URL, value: "http://litellm.llm-gateway.svc.cluster.local:4000/v1"}
+            - name: OPENAI_API_KEY
+              valueFrom: {secretKeyRef: {name: open-webui, key: api-key}}
+            - {name: ENABLE_OLLAMA_API, value: "false"}
+            - {name: ENABLE_LOGIN_FORM, value: "false"}
+            - {name: ENABLE_SIGNUP, value: "false"}
+            - {name: ENABLE_OAUTH_SIGNUP, value: "true"}
+            - {name: OAUTH_CLIENT_ID, value: open-webui}
+            - name: OAUTH_CLIENT_SECRET
+              valueFrom: {secretKeyRef: {name: open-webui, key: oidc-secret}}
+            - {name: OPENID_PROVIDER_URL, value: "http://keycloak.identity.svc.cluster.local:8080/realms/llmops/.well-known/openid-configuration"}
+            - {name: OAUTH_PROVIDER_NAME, value: Keycloak}
+            - {name: OAUTH_SCOPES, value: openid profile email}
+            - {name: ENABLE_OAUTH_ROLE_MANAGEMENT, value: "true"}
+            - {name: OAUTH_ROLES_CLAIM, value: roles}
+            - {name: OAUTH_ADMIN_ROLES, value: platform-admin}
+            - {name: OAUTH_ALLOWED_ROLES, value: "platform-user,platform-admin"}
+            # per-user attribution at the gateway
+            - {name: ENABLE_FORWARD_USER_INFO_HEADERS, value: "true"}
+            # RAG embeddings come from the platform, not from a downloaded model
+            - {name: RAG_EMBEDDING_ENGINE, value: openai}
+            - {name: RAG_EMBEDDING_MODEL, value: embed-default}
+            - {name: RAG_OPENAI_API_BASE_URL, value: "http://litellm.llm-gateway.svc.cluster.local:4000/v1"}
+            - name: RAG_OPENAI_API_KEY
+              valueFrom: {secretKeyRef: {name: open-webui, key: api-key}}
+            - {name: OFFLINE_MODE, value: "true"}
+            - {name: HF_HUB_OFFLINE, value: "1"}
+            - {name: ENABLE_VERSION_UPDATE_CHECK, value: "false"}
+            - {name: ANONYMIZED_TELEMETRY, value: "false"}
+            - {name: SCARF_NO_ANALYTICS, value: "true"}
+            - {name: DO_NOT_TRACK, value: "true"}
+          ports: [{name: http, containerPort: 8080}]
+          startupProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 5
+            failureThreshold: 120
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 10
+          resources:
+            requests: {cpu: 100m, memory: 512Mi}
+            limits: {cpu: "1", memory: 1536Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+          volumeMounts: [{name: data, mountPath: /app/backend/data}]
+      volumes:
+        - name: data
+          persistentVolumeClaim: {claimName: open-webui-data}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: open-webui, namespace: llm-apps}
+spec:
+  selector: {app.kubernetes.io/name: open-webui}
+  ports: [{name: http, port: 8080, targetPort: http}]
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata: {name: chat, namespace: llm-apps}
+spec:
+  parentRefs: [{name: llmops, namespace: envoy-gateway-system}]
+  hostnames: [chat.llmops.localhost]
+  rules:
+    - backendRefs: [{name: open-webui, port: 8080}]
+      timeouts: {request: 300s, backendRequest: 300s}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: default-deny, namespace: llm-apps}
+spec: {podSelector: {}, policyTypes: [Ingress, Egress]}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: open-webui, namespace: llm-apps}
+spec:
+  podSelector: {matchLabels: {app.kubernetes.io/name: open-webui}}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: envoy-gateway-system}}}]
+      ports: [{protocol: TCP, port: 8080}]
+  egress:
+    - to:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}
+          podSelector: {matchLabels: {k8s-app: kube-dns}}
+      ports: [{protocol: UDP, port: 53}, {protocol: TCP, port: 53}]
+    - to: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: llm-gateway}}}]
+      ports: [{protocol: TCP, port: 4000}]
+    - to: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: identity}}}]
+      ports: [{protocol: TCP, port: 8080}]

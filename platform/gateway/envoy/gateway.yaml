@@ -41,6 +41,7 @@ spec:
               time: "%START_TIME%"
               request_id: "%REQ(X-REQUEST-ID)%"
               tenant: "%REQ(X-TENANT-ID)%"
+              admin_user: "%REQ(X-ADMIN-USER)%"
               method: "%REQ(:METHOD)%"
               path: "%REQ(X-ENVOY-ORIGINAL-PATH?:PATH)%"
               status: "%RESPONSE_CODE%"
@@ -88,4 +89,8 @@ metadata: {name: llmops, namespace: envoy-gateway-system}
 spec:
   targetRefs: [{group: gateway.networking.k8s.io, kind: Gateway, name: llmops}]
   tls: {minVersion: "1.2"}
-  headers: {requestID: PreserveOrGenerate}
+  headers:
+    requestID: PreserveOrGenerate
+    # returned to the caller so a client report can be matched to logs and traces
+    lateResponseHeaders:
+      set: [{name: x-request-id, value: "%REQ(X-REQUEST-ID)%"}]

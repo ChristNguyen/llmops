@@ -79,7 +79,7 @@ deployments:
     contextPerSlot: 4096
     cpu: {request: 500m, limit: "2"}
     memory: {request: 1536Mi, limit: 2560Mi}
-    profiles: {local-full: {replicas: 2}}
+    profiles: {local-full: {replicas: 2, maxReplicas: 3}}
 
   - name: chat-default-v1
     artifact: qwen3.5-2b-q4km
@@ -154,11 +154,13 @@ deployments:
 # Logical names that clients use. Fallbacks reference other aliases.
 aliases:
   - name: chat-small
+    price: {input: 0.05, output: 0.1}  # per 1M tokens
     task: chat
     targets: [{deployment: chat-small-v1, weight: 100}]
     fallbacks: [chat-default]
 
   - name: chat-default
+    price: {input: 0.1, output: 0.2}  # per 1M tokens
     task: chat
     targets:
       - {deployment: chat-default-v1, weight: 90}
@@ -166,19 +168,23 @@ aliases:
     fallbacks: [chat-small]
 
   - name: chat-default-metal
+    price: {input: 0.1, output: 0.2}  # per 1M tokens
     task: chat
     targets: [{deployment: chat-default-metal-v1, weight: 100}]
     fallbacks: [chat-default]
 
   - name: chat-pro
+    price: {input: 0.5, output: 1.5}  # per 1M tokens
     task: chat
     targets: [{deployment: chat-pro-v1, weight: 100}]
     fallbacks: [chat-default-metal, chat-default]
 
   - name: embed-default
+    price: {input: 0.02, output: 0}  # per 1M tokens
     task: embedding
     targets: [{deployment: embed-default-v1, weight: 100}]
 
   - name: rerank-default
+    price: {input: 0.02, output: 0}  # per 1M tokens
     task: rerank
     targets: [{deployment: rerank-default-v1, weight: 100}]

@@ -1,0 +1,53 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata: {name: llmops, namespace: observability}
+spec:
+  groups:
+    - name: llmops.inference
+      rules:
+        - alert: InferenceBackendDown
+          expr: kube_deployment_status_replicas_available{namespace="llm-inference"} == 0
+          for: 1m
+          labels: {severity: critical}
+          annotations: {summary: "{{ $labels.deployment }} has no available replica"}
+        - alert: InferenceReplicasDegraded
+          expr: |
+            kube_deployment_status_replicas_available{namespace="llm-inference"}
+              < kube_deployment_spec_replicas{namespace="llm-inference"}
+          for: 5m
+          labels: {severity: warning}
+          annotations: {summary: "{{ $labels.deployment }} is below its replica count"}
+        - alert: InferenceQueueBacklog
+          expr: sum by (llmops_io_deployment) (llamacpp:requests_deferred) > 0
+          for: 1m
+          labels: {severity: warning}
+          annotations: {summary: "{{ $labels.llmops_io_deployment }} is queueing requests"}
+        - alert: NativeBackendDown
+          expr: up{job="native-llama-metal"} == 0
+          for: 1m
+          labels: {severity: warning}
+          annotations: {summary: "Metal inference server on macOS is unreachable"}
+    - name: llmops.gateway
+      rules:
+        - alert: GatewayErrorRateHigh
+          expr: |
+            sum(rate(litellm_proxy_failed_requests_metric_total[5m]))
+              / sum(rate(litellm_proxy_total_requests_metric_total[5m])) > 0.05
+          for: 2m
+          labels: {severity: critical}
+          annotations: {summary: "More than 5% of gateway requests are failing"}
+        - alert: GatewayLatencyHighP95
+          expr: |
+            histogram_quantile(0.95, sum by (le, requested_model)
+              (rate(litellm_request_total_latency_metric_bucket[5m]))) > 30
+          for: 5m
+          labels: {severity: warning}
+          annotations: {summary: "p95 latency of {{ $labels.requested_model }} exceeds 30s"}
+        - alert: ModelFallbackActive
+          expr: sum(increase(litellm_deployment_successful_fallbacks_total[5m])) > 0
+          labels: {severity: info}
+          annotations: {summary: "Requests are being served by a fallback model"}
+        - alert: TeamBudgetNearlyExhausted
+          expr: litellm_remaining_team_budget_metric / litellm_team_max_budget_metric < 0.1
+          labels: {severity: warning}
+          annotations: {summary: "Team {{ $labels.team_alias }} has used 90% of its budget"}

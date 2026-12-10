@@ -8,7 +8,7 @@ checksum can never be rendered into a deployment.
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from pathlib import Path
 from typing import Any
@@ -93,6 +93,8 @@ class Deployment:
     replicas_by_profile: Mapping[str, int]
     resources: Resources | None = None
     port: int | None = None
+    max_replicas_by_profile: Mapping[str, int] = field(default_factory=dict)
+    """Profiles listed here are autoscaled between replicas and this maximum."""
 
 
 @dataclass(frozen=True)
@@ -107,6 +109,9 @@ class Alias:
     task: Task
     targets: tuple[Target, ...]
     fallbacks: tuple[str, ...] = ()
+    input_price: float = 0.0
+    """Internal chargeback per million input tokens (drives budgets)."""
+    output_price: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -128,7 +133,11 @@ class Catalog:
             for a in self.aliases.values()
         }
         return tuple(
-            Alias(a.name, a.task, targets[a.name], tuple(f for f in a.fallbacks if targets[f]))
+            replace(
+                a,
+                targets=targets[a.name],
+                fallbacks=tuple(f for f in a.fallbacks if targets[f]),
+            )
             for a in self.aliases.values()
             if targets[a.name]
         )
@@ -217,6 +226,9 @@ def _deployment(raw: Mapping[str, Any]) -> Deployment:
         replicas_by_profile={k: int(v["replicas"]) for k, v in raw["profiles"].items()},
         resources=resources,
         port=raw.get("port"),
+        max_replicas_by_profile={
+            k: int(v["maxReplicas"]) for k, v in raw["profiles"].items() if "maxReplicas" in v
+        },
     )
 
 
@@ -226,6 +238,8 @@ def _alias(raw: Mapping[str, Any]) -> Alias:
         task=Task(raw["task"]),
         targets=tuple(Target(t["deployment"], int(t["weight"])) for t in raw["targets"]),
         fallbacks=tuple(raw.get("fallbacks", ())),
+        input_price=float(raw.get("price", {}).get("input", 0)),
+        output_price=float(raw.get("price", {}).get("output", 0)),
     )
 
 
@@ -252,6 +266,9 @@ def _validate_deployment(catalog: Catalog, deployment: Deployment) -> None:
         raise CatalogError(f"{where}: native runtimes require a port")
     if not deployment.runtime.is_native and deployment.resources is None:
         raise CatalogError(f"{where}: in-cluster runtimes require cpu and memory")
+    for profile, maximum in deployment.max_replicas_by_profile.items():
+        if deployment.runtime.is_native or maximum < deployment.replicas_by_profile[profile]:
+            raise CatalogError(f"{where}: invalid maxReplicas for {profile}")
     if deployment.parallel < 1 or deployment.context_per_slot < 1:
         raise CatalogError(f"{where}: parallel and contextPerSlot must be positive")
 

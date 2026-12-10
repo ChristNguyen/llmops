@@ -7,6 +7,12 @@ spec:
   imageName: ghcr.io/cloudnative-pg/postgresql:18-minimal-trixie
   storage: {size: 5Gi}
   enableSuperuserAccess: false
+  managed:
+    roles:
+      - name: keycloak
+        ensure: present
+        login: true
+        passwordSecret: {name: pg-keycloak}
   bootstrap:
     initdb:
       database: litellm

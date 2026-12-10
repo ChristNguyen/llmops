@@ -1,0 +1,44 @@
+apiVersion: serving.kserve.io/v1alpha2
+kind: LLMInferenceService
+metadata:
+  name: embed-default
+  namespace: llm-inference
+  labels: {llmops.io/deployment: embed-default}
+spec:
+  model:
+    uri: s3://REPLACE_MODEL_BUCKET/qwen3-embedding-0.6b
+    name: embed-default
+  scaling:
+    minReplicas: 2
+    maxReplicas: 4
+    keda:
+      cooldownPeriod: 300
+      triggers:
+        - type: prometheus
+          metadata:
+            serverAddress: http://kps-prometheus.observability.svc.cluster.local:9090
+            query: sum(vllm:num_requests_waiting{model_name="embed-default"})
+            threshold: "4"
+  router:
+    scheduler: {}
+    route: {}
+    gateway: {}
+  template:
+    nodeSelector: {nvidia.com/gpu.present: "true"}
+    tolerations:
+      - {key: nvidia.com/gpu, operator: Exists, effect: NoSchedule}
+    topologySpreadConstraints:
+      - maxSkew: 1
+        topologyKey: topology.kubernetes.io/zone
+        whenUnsatisfiable: ScheduleAnyway
+        labelSelector: {matchLabels: {llmops.io/deployment: embed-default}}
+    containers:
+      - name: main
+        env:
+          # engine flags: prefix caching and PagedAttention are vLLM defaults;
+          # continuous batching is its scheduler
+          - name: VLLM_ADDITIONAL_ARGS
+            value: "--runner=pooling"
+        resources:
+          limits: {cpu: "4", memory: 16Gi, nvidia.com/gpu: "1"}
+          requests: {cpu: "4", memory: 16Gi, nvidia.com/gpu: "1"}

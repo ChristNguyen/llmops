@@ -11,7 +11,6 @@ metadata:
     llmops.io/model-version: v1
     llmops.io/task: chat
 spec:
-  replicas: 2
   revisionHistoryLimit: 5
   strategy:
     rollingUpdate:
@@ -196,6 +195,35 @@ spec:
   - name: http
     port: 8080
     targetPort: http
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: chat-small-v1
+  namespace: llm-inference
+  labels:
+    app.kubernetes.io/name: llama-server
+    app.kubernetes.io/instance: chat-small-v1
+    llmops.io/deployment: chat-small-v1
+    llmops.io/model-version: v1
+    llmops.io/task: chat
+spec:
+  scaleTargetRef:
+    name: chat-small-v1
+  minReplicaCount: 2
+  maxReplicaCount: 3
+  pollingInterval: 10
+  advanced:
+    horizontalPodAutoscalerConfig:
+      behavior:
+        scaleDown:
+          stabilizationWindowSeconds: 120
+  triggers:
+  - type: prometheus
+    metadata:
+      serverAddress: http://kps-prometheus.observability.svc.cluster.local:9090
+      query: sum(llamacpp:requests_processing{llmops_io_deployment="chat-small-v1"}) + sum(llamacpp:requests_deferred{llmops_io_deployment="chat-small-v1"})
+      threshold: '2'
 ---
 apiVersion: policy/v1
 kind: PodDisruptionBudget

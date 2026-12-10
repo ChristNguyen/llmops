@@ -1,0 +1,15 @@
+# Grafana signs users in through Keycloak; the local admin stays as break-glass.
+grafana:
+  envFromSecret: grafana-oidc
+  grafana.ini:
+    auth.generic_oauth:
+      enabled: true
+      name: Keycloak
+      client_id: grafana
+      client_secret: "$__env{GF_OIDC_CLIENT_SECRET}"
+      scopes: openid profile email
+      auth_url: https://auth.llmops.localhost:8443/realms/llmops/protocol/openid-connect/auth
+      token_url: http://keycloak.identity.svc.cluster.local:8080/realms/llmops/protocol/openid-connect/token
+      api_url: http://keycloak.identity.svc.cluster.local:8080/realms/llmops/protocol/openid-connect/userinfo
+      role_attribute_path: "contains(roles[*], 'platform-admin') && 'Admin' || 'Viewer'"
+      allow_sign_up: true

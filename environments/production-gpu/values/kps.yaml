@@ -1,0 +1,10 @@
+prometheus:
+  prometheusSpec:
+    replicas: 2
+    retention: 15d
+    retentionSize: 90GB
+    storageSpec:
+      volumeClaimTemplate:
+        spec: {storageClassName: REPLACE_FAST_SC, accessModes: [ReadWriteOnce], resources: {requests: {storage: 100Gi}}}
+alertmanager: {alertmanagerSpec: {replicas: 3}}
+grafana: {replicas: 2}

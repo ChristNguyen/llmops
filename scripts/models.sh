@@ -15,7 +15,10 @@ case "${action}" in
   publish)
     require_cluster
     port=18333
-    kc -n platform-data port-forward svc/seaweedfs-s3 "${port}:8333" >/dev/null &
+    # kubectl directly, not the kc function: $! must be kubectl itself so the
+    # trap does not leave a forward behind.
+    kubectl --context "${LLMOPS_CONTEXT}" -n platform-data \
+      port-forward svc/seaweedfs-s3 "${port}:8333" >/dev/null &
     forward=$!
     trap 'kill "${forward}" 2>/dev/null || true' EXIT
     for _ in $(seq 1 30); do

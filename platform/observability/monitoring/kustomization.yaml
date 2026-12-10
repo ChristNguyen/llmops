@@ -1,0 +1,11 @@
+resources: [monitors.yaml, alerts.yaml, network-policies.yaml]
+configMapGenerator:
+  - name: llmops-dashboards
+    namespace: observability
+    files:
+      - dashboards/llmops-overview.json
+      - dashboards/llmops-inference.json
+      - dashboards/llmops-gateway.json
+generatorOptions:
+  disableNameSuffixHash: true
+  labels: {grafana_dashboard: "1"}

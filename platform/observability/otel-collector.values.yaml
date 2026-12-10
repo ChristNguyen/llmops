@@ -1,0 +1,19 @@
+# One agent per node: tails container logs and receives OTLP traces.
+fullnameOverride: otel-collector
+mode: daemonset
+image:
+  repository: otel/opentelemetry-collector-k8s
+  tag: "0.166.0"
+service: {enabled: true}
+presets:
+  logsCollection: {enabled: true, includeCollectorLogs: false}
+  kubernetesAttributes: {enabled: true}
+resources: {requests: {cpu: 50m, memory: 128Mi}, limits: {memory: 384Mi}}
+config:
+  exporters:
+    otlp_http/loki: {endpoint: "http://loki.observability.svc:3100/otlp"}
+    otlp_grpc/tempo: {endpoint: "tempo.observability.svc:4317", tls: {insecure: true}}
+  service:
+    pipelines:
+      logs: {exporters: [otlp_http/loki]}
+      traces: {receivers: [otlp], exporters: [otlp_grpc/tempo]}

@@ -14,6 +14,7 @@ from llmops.environment import Environment
 Manifest = dict[str, Any]
 
 LLAMA_PORT = 8080
+PROMETHEUS_URL = "http://kps-prometheus.observability.svc.cluster.local:9090"
 INFERENCE_KEY_SECRET = "inference-api-key"
 MODEL_STORE_SECRET = "model-store-reader"
 _UID = 65532
@@ -80,9 +81,7 @@ def _container_security() -> Manifest:
     }
 
 
-def _fetch_container(
-    artifact: Artifact, catalog: Catalog, env: Environment
-) -> Manifest:
+def _fetch_container(artifact: Artifact, catalog: Catalog, env: Environment) -> Manifest:
     entries = [f"{f.path}={f.sha256}" for f in artifact.files]
     return {
         "name": "fetch-model",
@@ -179,6 +178,41 @@ def _pod_spec(d: Deployment, artifact: Artifact, catalog: Catalog, env: Environm
     }
 
 
+def _autoscaler(d: Deployment, meta: Manifest, minimum: int, maximum: int) -> Manifest:
+    """Scale on slot demand: requests running plus requests waiting."""
+    selector = f'llmops_io_deployment="{d.name}"'
+    query = (
+        f"sum(llamacpp:requests_processing{{{selector}}})"
+        f" + sum(llamacpp:requests_deferred{{{selector}}})"
+    )
+    return {
+        "apiVersion": "keda.sh/v1alpha1",
+        "kind": "ScaledObject",
+        "metadata": meta,
+        "spec": {
+            "scaleTargetRef": {"name": d.name},
+            "minReplicaCount": minimum,
+            "maxReplicaCount": maximum,
+            "pollingInterval": 10,
+            "advanced": {
+                "horizontalPodAutoscalerConfig": {
+                    "behavior": {"scaleDown": {"stabilizationWindowSeconds": 120}}
+                }
+            },
+            "triggers": [
+                {
+                    "type": "prometheus",
+                    "metadata": {
+                        "serverAddress": PROMETHEUS_URL,
+                        "query": query,
+                        "threshold": str(d.parallel),  # one replica per full set of slots
+                    },
+                }
+            ],
+        },
+    }
+
+
 def _workload(d: Deployment, catalog: Catalog, env: Environment) -> list[Manifest]:
     artifact = catalog.artifacts[d.artifact]
     replicas = d.replicas_by_profile[env.profile]
@@ -210,6 +244,11 @@ def _workload(d: Deployment, catalog: Catalog, env: Environment) -> list[Manifes
             },
         },
     ]
+    maximum = d.max_replicas_by_profile.get(env.profile)
+    if maximum is not None:
+        # the autoscaler owns the replica count; setting it here would fight it
+        del manifests[0]["spec"]["replicas"]
+        manifests.append(_autoscaler(d, meta, replicas, maximum))
     if replicas > 1:
         manifests.append(
             {
@@ -289,6 +328,8 @@ def _model_entry(alias: Alias, d: Deployment, weight: int, env: Environment) -> 
             "api_base": _api_base(d, env),
             "api_key": "os.environ/INFERENCE_API_KEY",
             "weight": weight,
+            "input_cost_per_token": alias.input_price / 1_000_000,
+            "output_cost_per_token": alias.output_price / 1_000_000,
         },
         "model_info": {
             "id": f"{alias.name}::{d.name}",
@@ -329,6 +370,10 @@ def gateway_config(catalog: Catalog, env: Environment) -> Manifest:
             "request_timeout": 120,
             "json_logs": True,
             "drop_params": False,
+            "telemetry": False,
+            # /metrics is reachable only by Prometheus (NetworkPolicy) and is not
+            # routed publicly; this avoids handing the master key to the scraper.
+            "require_auth_for_metrics_endpoint": False,
         },
         "general_settings": {
             "master_key": "os.environ/LITELLM_MASTER_KEY",

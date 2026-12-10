@@ -1,0 +1,6 @@
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: {name: litellm, namespace: llm-gateway}
+spec:
+  minAvailable: 2
+  selector: {matchLabels: {app.kubernetes.io/name: litellm}}

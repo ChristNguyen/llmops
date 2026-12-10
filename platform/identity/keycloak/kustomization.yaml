@@ -1,0 +1,5 @@
+resources: [keycloak.yaml, network-policies.yaml]
+configMapGenerator:
+  - name: keycloak-realm
+    namespace: identity
+    files: [realm-llmops.json]

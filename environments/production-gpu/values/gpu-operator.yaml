@@ -1,0 +1,8 @@
+# NVIDIA GPU Operator v26.7.3
+driver: {enabled: true}
+toolkit: {enabled: true}
+devicePlugin: {enabled: true}
+nfd: {enabled: true}
+migManager: {enabled: false}  # enable when GPUs are partitioned with MIG
+dcgmExporter:
+  serviceMonitor: {enabled: true, interval: 15s}

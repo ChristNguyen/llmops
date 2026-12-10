@@ -1,0 +1,12 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: litellm, namespace: llm-gateway}
+spec:
+  template:
+    spec:
+      containers:
+        - name: litellm
+          env:
+            - {name: OTEL_EXPORTER, value: otlp_http}
+            - {name: OTEL_ENDPOINT, value: "http://otel-collector.observability.svc.cluster.local:4318"}
+            - {name: OTEL_SERVICE_NAME, value: litellm}

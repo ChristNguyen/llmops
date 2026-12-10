@@ -12,11 +12,12 @@ from typing import Any
 
 import yaml
 
-from llmops import native
+from llmops import gitops, native
 from llmops.catalog import Catalog, CatalogError, load_catalog
 from llmops.environment import Environment, load_environment
 from llmops.fetch import S3Store, VerificationError, download, publish
 from llmops.render import gateway_config, inference_manifests, native_manifests
+from llmops.tenants import HttpAdminApi, TenantError, load_tenants, reconcile
 
 logger = logging.getLogger("llmops")
 
@@ -40,26 +41,38 @@ def rendered_files(catalog: Catalog, env: Environment) -> dict[str, str]:
     }
 
 
+def gitops_file(profile: str) -> str:
+    releases = gitops.load_releases(_root() / "platform" / "releases.yaml")
+    values = _root() / "environments" / profile / "values"
+    overrides = frozenset(p.stem for p in values.glob("*.yaml"))
+    documents = gitops.applications(releases, profile, overrides)
+    return _HEADER + yaml.safe_dump_all(documents, sort_keys=False, width=100)
+
+
 def _environment(profile: str) -> Environment:
     return load_environment(_root() / "environments" / profile / "environment.yaml")
 
 
 def _cmd_render(catalog: Catalog, args: argparse.Namespace) -> int:
-    target = _root() / "environments" / args.profile / "generated"
-    files = rendered_files(catalog, _environment(args.profile))
+    generated = _root() / "environments" / args.profile / "generated"
+    files = {
+        generated / name: content
+        for name, content in rendered_files(catalog, _environment(args.profile)).items()
+    }
+    files[_root() / "gitops" / f"{args.profile}.yaml"] = gitops_file(args.profile)
     stale = [
-        name
-        for name, content in files.items()
-        if not (target / name).is_file() or (target / name).read_text("utf-8") != content
+        path
+        for path, content in files.items()
+        if not path.is_file() or path.read_text("utf-8") != content
     ]
     if args.check:
-        for name in stale:
-            logger.error("out of date: %s", target / name)
+        for path in stale:
+            logger.error("out of date: %s", path)
         return 1 if stale else 0
-    target.mkdir(parents=True, exist_ok=True)
-    for name in stale:
-        (target / name).write_text(files[name], encoding="utf-8")
-        logger.info("rendered %s", target / name)
+    for path in stale:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(files[path], encoding="utf-8")
+        logger.info("rendered %s", path)
     return 0
 
 
@@ -90,9 +103,7 @@ def _cmd_publish(catalog: Catalog, args: argparse.Namespace) -> int:
     store.ensure_bucket()
     cache = native.native_home() / "models"
     native_only = {
-        d.artifact
-        for d in catalog.deployments_for(args.profile)
-        if d.runtime.is_native
+        d.artifact for d in catalog.deployments_for(args.profile) if d.runtime.is_native
     } - {d.artifact for d in catalog.deployments_for(args.profile) if not d.runtime.is_native}
     for artifact in catalog.artifacts_for(args.profile):
         if artifact.id not in native_only:  # native servers read the host cache
@@ -131,6 +142,18 @@ def _cmd_native(catalog: Catalog, args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_tenants(catalog: Catalog, args: argparse.Namespace) -> int:
+    import httpx
+
+    tenants = load_tenants(
+        _root() / "platform" / "identity" / "tenants.yaml", frozenset(catalog.aliases)
+    )
+    headers = {"Authorization": f"Bearer {os.environ['LITELLM_MASTER_KEY']}"}
+    with httpx.Client(base_url=args.endpoint, headers=headers, timeout=60) as client:
+        reconcile(tenants, HttpAdminApi(client), _root() / ".secrets")
+    return 0
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="llmops", description=__doc__)
     parser.add_argument("--catalog", type=Path, default=None)
@@ -148,17 +171,27 @@ def _parser() -> argparse.ArgumentParser:
     publish_cmd.add_argument("--endpoint", required=True)
     publish_cmd.add_argument("--bucket", default="models")
     add("models", _cmd_list)
+    add("tenants", _cmd_tenants).add_argument("--endpoint", required=True)
     add("native", _cmd_native).add_argument("action", choices=["up", "down"])
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(level=logging.INFO, format="[llmops] %(message)s")
+    logging.getLogger("httpx").setLevel(logging.WARNING)  # request URLs are noise
     args = _parser().parse_args(argv)
     try:
         catalog = load_catalog(args.catalog or _root() / "models" / "catalog" / "catalog.yaml")
         return int(args.handler(catalog, args))
-    except (CatalogError, VerificationError, native.NativeError, KeyError, OSError) as exc:
+    except (
+        CatalogError,
+        VerificationError,
+        TenantError,
+        gitops.ReleaseError,
+        native.NativeError,
+        KeyError,
+        OSError,
+    ) as exc:
         logger.error("%s", exc)
         return 1
 

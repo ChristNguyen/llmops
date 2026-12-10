@@ -23,6 +23,12 @@ gen s3-admin-access-key
 gen s3-admin-secret-key
 gen s3-reader-access-key
 gen s3-reader-secret-key
+gen grafana-admin-password
+for name in pg-keycloak-password kc-bootstrap-password kc-user-admin-password \
+  kc-user-alice-password oidc-grafana-secret oidc-openwebui-secret oidc-argocd-secret \
+  oidc-app-research-secret oidc-admin-cli-secret webui-session-secret; do
+  gen "${name}"
+done
 
 [[ "${1:-}" == "--generate-only" ]] && exit 0
 require_cluster
@@ -65,4 +71,25 @@ s3_config=$(cat <<JSON
 JSON
 )
 apply_secret platform-data seaweedfs-s3-config Opaque "s3.json=$(tr -d '\n' <<<"${s3_config}")"
+apply_secret observability grafana-admin Opaque \
+  "admin-user=admin" "admin-password=$(val grafana-admin-password)"
+apply_secret observability inference-api-key Opaque "key=$(val inference-api-key)"
+apply_secret platform-data pg-keycloak kubernetes.io/basic-auth \
+  "username=keycloak" "password=$(val pg-keycloak-password)"
+apply_secret identity keycloak-env Opaque \
+  "KC_DB_PASSWORD=$(val pg-keycloak-password)" \
+  "KC_BOOTSTRAP_ADMIN_USERNAME=bootstrap-admin" \
+  "KC_BOOTSTRAP_ADMIN_PASSWORD=$(val kc-bootstrap-password)" \
+  "KC_USER_ADMIN_PASSWORD=$(val kc-user-admin-password)" \
+  "KC_USER_ALICE_PASSWORD=$(val kc-user-alice-password)" \
+  "OIDC_GRAFANA_SECRET=$(val oidc-grafana-secret)" \
+  "OIDC_OPENWEBUI_SECRET=$(val oidc-openwebui-secret)" \
+  "OIDC_ARGOCD_SECRET=$(val oidc-argocd-secret)" \
+  "OIDC_APP_RESEARCH_SECRET=$(val oidc-app-research-secret)" \
+  "OIDC_ADMIN_CLI_SECRET=$(val oidc-admin-cli-secret)"
+apply_secret observability grafana-oidc Opaque "GF_OIDC_CLIENT_SECRET=$(val oidc-grafana-secret)"
+if [[ -s "${dir}/key-open-webui" ]]; then
+  apply_secret llm-apps open-webui Opaque "api-key=$(val key-open-webui)" \
+    "oidc-secret=$(val oidc-openwebui-secret)" "session-secret=$(val webui-session-secret)"
+fi
 log "secrets applied"

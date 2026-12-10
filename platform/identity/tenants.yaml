@@ -1,0 +1,18 @@
+# Tenants and their model access policy. Reconciled by `make tenants`.
+# Budgets are in internal accounting units, derived from the chargeback rates in
+# models/catalog/catalog.yaml. Key values are generated into .secrets/.
+tenants:
+  - name: research
+    models: [chat-small, chat-default, chat-default-metal, chat-pro, embed-default, rerank-default]
+    tpmLimit: 200000
+    rpmLimit: 300
+    maxBudget: 100
+    budgetDuration: 30d
+    keys: [research-agents]
+  - name: apps
+    models: [chat-small, chat-default, embed-default]
+    tpmLimit: 60000
+    rpmLimit: 120
+    maxBudget: 50
+    budgetDuration: 30d
+    keys: [apps-assistant, open-webui]

@@ -1,0 +1,23 @@
+# The Metal server runs on macOS, outside the cluster.
+apiVersion: monitoring.coreos.com/v1alpha1
+kind: ScrapeConfig
+metadata: {name: native-llama-metal, namespace: observability}
+spec:
+  jobName: native-llama-metal
+  staticConfigs:
+    - targets: ["192.168.5.2:18081"]
+      labels: {llmops_io_deployment: chat-default-metal-v1}
+  authorization:
+    type: Bearer
+    credentials: {name: inference-api-key, key: key}
+---
+# Prometheus alone may scrape the native server on macOS.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: prometheus-native-scrape, namespace: observability}
+spec:
+  podSelector: {matchLabels: {app.kubernetes.io/name: prometheus}}
+  policyTypes: [Egress]
+  egress:
+    - to: [{ipBlock: {cidr: 192.168.5.2/32}}]
+      ports: [{protocol: TCP, port: 18081}]

@@ -7,11 +7,12 @@ dependencies = [
   "pyyaml==6.0.4",
   "huggingface-hub==2.6.0",
   "boto3==1.44.22",
+  "httpx==0.28.1",
 ]
 
 [project.optional-dependencies]
 native = ["mlx-lm==0.32.2"]
-test = ["pytest==9.2.0", "openai==3.66.0", "httpx>=0.28", "ruff==0.17.6", "mypy==2.4.1", "types-PyYAML"]
+test = ["pytest==9.2.0", "openai==3.66.0", "ruff==0.17.6", "mypy==2.4.1", "types-PyYAML"]
 
 [project.scripts]
 llmops = "llmops.cli:main"

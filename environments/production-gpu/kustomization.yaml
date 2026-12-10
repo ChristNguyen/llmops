@@ -1,0 +1,18 @@
+resources:
+  - ../../platform/gateway/envoy
+  - ../../platform/gateway/litellm
+  - ../../platform/storage/postgres
+  - inference/chat-small.yaml
+  - inference/chat-default.yaml
+  - inference/chat-pro.yaml
+  - inference/embed-default.yaml
+  - inference/rerank-default.yaml
+  - platform/pdb.yaml
+  - platform/gpu-alerts.yaml
+  - platform/network-policies.yaml
+configMapGenerator:
+  - name: litellm-config
+    namespace: llm-gateway
+    files: [config.yaml=litellm-config.yaml]
+patches:
+  - path: platform/ha.yaml

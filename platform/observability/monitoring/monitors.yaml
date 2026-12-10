@@ -1,0 +1,44 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata: {name: llama-server, namespace: llm-inference}
+spec:
+  selector: {matchLabels: {app.kubernetes.io/name: llama-server}}
+  podTargetLabels: [llmops.io/deployment, llmops.io/model-version, llmops.io/task]
+  podMetricsEndpoints:
+    - port: http
+      path: /metrics
+      authorization:
+        type: Bearer
+        credentials: {name: inference-api-key, key: key}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata: {name: litellm, namespace: llm-gateway}
+spec:
+  selector: {matchLabels: {app.kubernetes.io/name: litellm}}
+  podMetricsEndpoints:
+    - port: http
+      path: /metrics/
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata: {name: envoy-proxy, namespace: envoy-gateway-system}
+spec:
+  selector: {matchLabels: {gateway.envoyproxy.io/owning-gateway-name: llmops}}
+  podMetricsEndpoints:
+    - port: metrics
+      path: /stats/prometheus
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata: {name: postgres, namespace: platform-data}
+spec:
+  selector: {matchLabels: {cnpg.io/cluster: pg}}
+  podMetricsEndpoints: [{port: metrics}]
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata: {name: seaweedfs, namespace: platform-data}
+spec:
+  selector: {matchLabels: {app.kubernetes.io/name: seaweedfs}}
+  endpoints: [{port: metrics}]

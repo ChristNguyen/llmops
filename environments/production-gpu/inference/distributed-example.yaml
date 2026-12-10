@@ -1,0 +1,19 @@
+# Multi-node data/tensor parallelism. Requires RDMA networking, a multi-node
+# collective stack (NCCL) and the LeaderWorkerSet controller. Not referenced by
+# kustomization.yaml; enable only after the single-node profile is validated.
+apiVersion: serving.kserve.io/v1alpha2
+kind: LLMInferenceService
+metadata: {name: chat-large, namespace: llm-inference}
+spec:
+  model: {uri: "s3://REPLACE_MODEL_BUCKET/REPLACE_LARGE_MOE_MODEL", name: chat-large}
+  replicas: 1
+  parallelism: {data: 16, dataLocal: 8, expert: true, tensor: 1}
+  router: {scheduler: {}, route: {}, gateway: {}}
+  template:
+    containers:
+      - name: main
+        resources: {limits: {nvidia.com/gpu: "8"}, requests: {nvidia.com/gpu: "8"}}
+  worker:
+    containers:
+      - name: main
+        resources: {limits: {nvidia.com/gpu: "8"}, requests: {nvidia.com/gpu: "8"}}

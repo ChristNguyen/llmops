@@ -1,0 +1,42 @@
+fullnameOverride: kps
+# kind's control-plane components bind to localhost; their targets would only be noise
+kubeControllerManager: {enabled: false}
+kubeScheduler: {enabled: false}
+kubeProxy: {enabled: false}
+kubeEtcd: {enabled: false}
+prometheusOperator:
+  resources: {requests: {cpu: 20m, memory: 128Mi}, limits: {memory: 384Mi}}
+prometheus:
+  prometheusSpec:
+    retention: 24h
+    retentionSize: 4GB
+    scrapeInterval: 15s
+    evaluationInterval: 15s
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    scrapeConfigSelectorNilUsesHelmValues: false
+    resources: {requests: {cpu: 100m, memory: 512Mi}, limits: {cpu: "1", memory: 1536Mi}}
+    storageSpec:
+      volumeClaimTemplate:
+        spec: {accessModes: [ReadWriteOnce], resources: {requests: {storage: 8Gi}}}
+alertmanager:
+  alertmanagerSpec:
+    resources: {requests: {cpu: 10m, memory: 64Mi}, limits: {memory: 256Mi}}
+grafana:
+  admin: {existingSecret: grafana-admin, userKey: admin-user, passwordKey: admin-password}
+  resources: {requests: {cpu: 50m, memory: 192Mi}, limits: {memory: 768Mi}}
+  grafana.ini:
+    analytics: {reporting_enabled: false, check_for_updates: false, check_for_plugin_updates: false}
+    plugins: {preinstall_disabled: true}
+    server: {domain: grafana.llmops.localhost, root_url: "https://grafana.llmops.localhost:8443"}
+  sidecar:
+    dashboards: {enabled: true, searchNamespace: ALL}
+    resources: {requests: {cpu: 10m, memory: 64Mi}, limits: {memory: 192Mi}}
+  additionalDataSources:
+    - {name: Loki, uid: loki, type: loki, access: proxy, url: "http://loki.observability.svc:3100"}
+    - {name: Tempo, uid: tempo, type: tempo, access: proxy, url: "http://tempo.observability.svc:3200"}
+kube-state-metrics:
+  resources: {requests: {cpu: 10m, memory: 64Mi}, limits: {memory: 192Mi}}
+prometheus-node-exporter:
+  resources: {requests: {cpu: 10m, memory: 32Mi}, limits: {memory: 96Mi}}

@@ -24,7 +24,6 @@ class Environment:
     native_host_ip: str
     model_store_url: str
     otel_enabled: bool
-    prometheus_operator: bool
 
     @property
     def inference_domain(self) -> str:
@@ -46,7 +45,6 @@ def load_environment(path: Path) -> Environment:
             native_host_ip=raw["nativeHostIP"],
             model_store_url=raw["modelStoreURL"].rstrip("/"),
             otel_enabled=bool(raw["otelEnabled"]),
-            prometheus_operator=bool(raw["prometheusOperator"]),
         )
     except (OSError, yaml.YAMLError, KeyError, TypeError) as exc:
         raise EnvironmentError_(f"invalid environment file {path}: {exc}") from exc

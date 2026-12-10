@@ -11,6 +11,10 @@ spec:
         - path: {type: PathPrefix, value: /v1}
         - path: {type: Exact, value: /health/liveliness}
         - path: {type: Exact, value: /health/readiness}
+      filters:
+        # identity headers are only ever set by the gateway from a verified token
+        - type: RequestHeaderModifier
+          requestHeaderModifier: {remove: [x-tenant-id, x-admin-user]}
       backendRefs: [{name: litellm, port: 4000}]
       # long enough for streamed generations; the default would cut them off
       timeouts: {request: 300s, backendRequest: 300s}
