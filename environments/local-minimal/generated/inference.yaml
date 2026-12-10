@@ -116,6 +116,8 @@ spec:
         - --metrics
         - --no-slots
         - --no-ui
+        - --cache-ram
+        - '256'
         - --threads
         - '2'
         - --threads-batch
@@ -123,6 +125,8 @@ spec:
         - --jinja
         - --reasoning
         - 'off'
+        - --ctx-checkpoints
+        - '8'
         env:
         - name: LLAMA_API_KEY
           valueFrom:
@@ -314,6 +318,8 @@ spec:
         - --metrics
         - --no-slots
         - --no-ui
+        - --cache-ram
+        - '0'
         - --threads
         - '1'
         - --threads-batch

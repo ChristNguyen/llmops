@@ -12,6 +12,7 @@ import os
 import plistlib
 import shutil
 import subprocess
+import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -24,6 +25,8 @@ logger = logging.getLogger(__name__)
 
 LABEL_PREFIX = "io.llmops."
 _PROTECTED = ("Documents", "Desktop", "Downloads")
+_UNLOAD_ATTEMPTS = 150
+_UNLOAD_INTERVAL_S = 0.2
 Runner = Callable[[Sequence[str]], "subprocess.CompletedProcess[str]"]
 
 
@@ -103,6 +106,7 @@ def program_arguments(catalog: Catalog, deployment: Deployment, paths: NativePat
             "--chat-template-args", json.dumps({"enable_thinking": deployment.thinking}),
             "--decode-concurrency", str(deployment.parallel),
             "--prompt-concurrency", str(deployment.parallel),
+            "--prompt-cache-bytes", str(deployment.prompt_cache_mib * 1024 * 1024),
             "--log-level", "INFO",  # DEBUG would write request bodies to the log
         ]  # fmt: skip
     raise NativeError(f"{deployment.name} is not a native runtime")
@@ -129,6 +133,23 @@ def _native(catalog: Catalog, profile: str) -> list[Deployment]:
     return [d for d in catalog.deployments_for(profile) if d.runtime.is_native]
 
 
+def _unload(service: str, run: Runner) -> None:
+    """Remove a service and wait until launchd has forgotten it.
+
+    ``bootout`` returns before the process has exited, and a ``bootstrap`` that
+    follows immediately fails with "Input/output error".
+
+    Raises:
+        NativeError: if the service is still loaded after about 30 seconds.
+    """
+    run(["launchctl", "bootout", service])
+    for _ in range(_UNLOAD_ATTEMPTS):
+        if run(["launchctl", "print", service]).returncode != 0:
+            return
+        time.sleep(_UNLOAD_INTERVAL_S)
+    raise NativeError(f"{service} did not unload")
+
+
 def up(catalog: Catalog, profile: str, paths: NativePaths, run: Runner = _run) -> None:
     """Install and start every native server of ``profile`` (idempotent)."""
     if not paths.source_api_key.is_file():
@@ -139,7 +160,7 @@ def up(catalog: Catalog, profile: str, paths: NativePaths, run: Runner = _run) -
     domain = f"gui/{os.getuid()}"
     for deployment in _native(catalog, profile):
         plist = paths.plist(deployment.name)
-        run(["launchctl", "bootout", f"{domain}/{LABEL_PREFIX}{deployment.name}"])
+        _unload(f"{domain}/{LABEL_PREFIX}{deployment.name}", run)
         plist.write_bytes(plist_document(catalog, deployment, paths))
         result = run(["launchctl", "bootstrap", domain, str(plist)])
         if result.returncode != 0:
@@ -158,6 +179,6 @@ def down(paths: NativePaths, run: Runner = _run) -> None:
     domain = f"gui/{os.getuid()}"
     for plist in sorted(paths.agents.glob(f"{LABEL_PREFIX}*.plist")):
         label = plist.stem
-        run(["launchctl", "bootout", f"{domain}/{label}"])
+        _unload(f"{domain}/{label}", run)
         plist.unlink()
         logger.info("stopped %s", label.removeprefix(LABEL_PREFIX))

@@ -9,7 +9,7 @@ from typing import Any
 import pytest
 import yaml
 
-from llmops.catalog import CatalogError, load_catalog, parse_catalog
+from llmops.catalog import CatalogError, Runtime, load_catalog, parse_catalog
 from llmops.environment import load_environment
 from llmops.render import gateway_config, inference_manifests, llama_args, native_manifests
 
@@ -112,3 +112,27 @@ def test_production_profile_keeps_the_client_facing_aliases() -> None:
     path = ROOT / "environments" / "production-gpu" / "litellm-config.yaml"
     production = {m["model_name"] for m in yaml.safe_load(path.read_text())["model_list"]}
     assert production == set(load_catalog(CATALOG).aliases)
+
+
+def _mib(quantity: str) -> int:
+    return int(quantity[:-2]) * {"Mi": 1, "Gi": 1024}[quantity[-2:]]
+
+
+def test_model_and_prompt_cache_fit_inside_the_pod_memory_limit() -> None:
+    catalog = load_catalog(CATALOG)
+    headroom_mib = 1024  # context buffers, slot checkpoints and the process itself
+    for deployment in catalog.deployments.values():
+        if deployment.resources is None:
+            continue
+        weights = sum(f.size for f in catalog.artifacts[deployment.artifact].files) // 2**20
+        needed = weights + deployment.prompt_cache_mib + headroom_mib
+        assert needed <= _mib(deployment.resources.memory_limit), deployment.name
+
+
+def test_every_llama_server_is_told_its_cache_limit() -> None:
+    catalog = load_catalog(CATALOG)
+    for deployment in catalog.deployments.values():
+        if deployment.runtime is Runtime.MLX:
+            continue
+        args = llama_args(deployment, catalog.artifacts[deployment.artifact], "/models", 1)
+        assert args[args.index("--cache-ram") + 1] == str(deployment.prompt_cache_mib)

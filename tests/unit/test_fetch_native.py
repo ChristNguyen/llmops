@@ -79,7 +79,8 @@ def test_up_installs_agents_and_down_removes_them(tmp_path: Path) -> None:
 
     def run(command: Sequence[str]) -> subprocess.CompletedProcess[str]:
         calls.append(command)
-        return subprocess.CompletedProcess(command, 0, "", "")
+        code = 113 if command[1] == "print" else 0  # 113: launchd does not know it
+        return subprocess.CompletedProcess(command, code, "", "")
 
     paths = _paths(tmp_path)
     native.up(load_catalog(CATALOG), "local-full", paths, run)
@@ -93,3 +94,18 @@ def test_native_home_refuses_protected_folders(monkeypatch: pytest.MonkeyPatch) 
     monkeypatch.setenv("LLMOPS_NATIVE_HOME", str(Path.home() / "Documents" / "x"))
     with pytest.raises(native.NativeError, match="privacy"):
         native.native_home()
+
+
+def test_restart_waits_until_launchd_has_unloaded_the_service(tmp_path: Path) -> None:
+    calls: list[str] = []
+    still_loaded = iter([0, 0, 113])  # "print" succeeds while the service exists
+
+    def run(command: Sequence[str]) -> subprocess.CompletedProcess[str]:
+        verb = command[1]
+        calls.append(verb)
+        code = next(still_loaded) if verb == "print" else 0
+        return subprocess.CompletedProcess(list(command), code, "", "")
+
+    native._unload("gui/501/io.llmops.x", run)
+
+    assert calls == ["bootout", "print", "print", "print"]

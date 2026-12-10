@@ -17,6 +17,10 @@ spec:
           for: 5m
           labels: {severity: warning}
           annotations: {summary: "{{ $labels.deployment }} is below its replica count"}
+        - alert: InferenceContainerRestarting
+          expr: increase(kube_pod_container_status_restarts_total{namespace="llm-inference"}[10m]) > 0
+          labels: {severity: warning}
+          annotations: {summary: "{{ $labels.pod }} restarted (out of memory or crash)"}
         - alert: InferenceQueueBacklog
           expr: sum by (llmops_io_deployment) (llamacpp:requests_deferred) > 0
           for: 1m

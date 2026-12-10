@@ -95,6 +95,12 @@ class Deployment:
     port: int | None = None
     max_replicas_by_profile: Mapping[str, int] = field(default_factory=dict)
     """Profiles listed here are autoscaled between replicas and this maximum."""
+    prompt_cache_mib: int = 0
+    """Host memory the server may use to cache prompts; 0 disables the cache.
+
+    Both servers default to an unbounded or multi-gigabyte cache, which gets a
+    memory-limited pod OOM-killed under load, so the bound is always passed.
+    """
 
 
 @dataclass(frozen=True)
@@ -226,6 +232,7 @@ def _deployment(raw: Mapping[str, Any]) -> Deployment:
         replicas_by_profile={k: int(v["replicas"]) for k, v in raw["profiles"].items()},
         resources=resources,
         port=raw.get("port"),
+        prompt_cache_mib=int(raw.get("promptCacheMiB", 0)),
         max_replicas_by_profile={
             k: int(v["maxReplicas"]) for k, v in raw["profiles"].items() if "maxReplicas" in v
         },
@@ -271,6 +278,8 @@ def _validate_deployment(catalog: Catalog, deployment: Deployment) -> None:
             raise CatalogError(f"{where}: invalid maxReplicas for {profile}")
     if deployment.parallel < 1 or deployment.context_per_slot < 1:
         raise CatalogError(f"{where}: parallel and contextPerSlot must be positive")
+    if deployment.prompt_cache_mib < 0:
+        raise CatalogError(f"{where}: promptCacheMiB must not be negative")
 
 
 def _validate_alias(catalog: Catalog, alias: Alias) -> None:

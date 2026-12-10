@@ -47,6 +47,9 @@ def _cpu_threads(limit: str) -> int:
     return max(1, int(cores))
 
 
+_CONTEXT_CHECKPOINTS = 8
+
+
 def llama_args(d: Deployment, artifact: Artifact, model_dir: str, threads: int | None) -> list[str]:
     """Command-line arguments shared by the in-cluster and Metal llama.cpp servers."""
     args = [
@@ -57,6 +60,7 @@ def llama_args(d: Deployment, artifact: Artifact, model_dir: str, threads: int |
         "--metrics",
         "--no-slots",  # the slots endpoint exposes other callers' prompts
         "--no-ui",
+        "--cache-ram", str(d.prompt_cache_mib),  # the server default is 8 GiB
     ]  # fmt: skip
     if threads is not None:
         args += ["--threads", str(threads), "--threads-batch", str(threads)]
@@ -66,6 +70,8 @@ def llama_args(d: Deployment, artifact: Artifact, model_dir: str, threads: int |
         args += ["--rerank", "--ubatch-size", str(d.context_per_slot)]
     else:
         args += ["--jinja", "--reasoning", "on" if d.thinking else "off"]
+        # per slot, and outside the --cache-ram budget (server default: 32)
+        args += ["--ctx-checkpoints", str(_CONTEXT_CHECKPOINTS)]
     return args
 
 
