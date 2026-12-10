@@ -1,6 +1,6 @@
 .PHONY: help doctor plan bootstrap render deploy status models native-up native-down tenants rotate-keys \
 	smoke-test integration-test security-test benchmark resilience-test dashboards backup restore \
-	validate-production test gitops stop destroy
+	validate-production test gitops screenshots stop destroy
 PROFILE ?= local-full
 
 help: ## list targets
@@ -49,6 +49,8 @@ validate-production: ## schema-check the GPU profile (applies nothing)
 	@scripts/validate-production.sh
 gitops: ## hand PROFILE to Argo CD (needs .env)
 	@scripts/gitops.sh $(PROFILE)
+screenshots: ## capture the web UIs into docs/screenshots; ARGS="chat grafana"
+	@scripts/screenshots.sh $(ARGS)
 stop: ## stop native servers and VM (keeps data)
 	@scripts/stop.sh
 destroy: ## delete cluster and VM (asks for confirmation)

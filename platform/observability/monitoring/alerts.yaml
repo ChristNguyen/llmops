@@ -35,8 +35,8 @@ spec:
       rules:
         - alert: GatewayErrorRateHigh
           expr: |
-            sum(rate(litellm_proxy_failed_requests_metric_total[5m]))
-              / sum(rate(litellm_proxy_total_requests_metric_total[5m])) > 0.05
+            sum(rate(litellm_proxy_failed_requests_metric_total{route=~"/(v1/)?(chat/completions|completions|embeddings|rerank)"}[5m]))
+              / sum(rate(litellm_proxy_total_requests_metric_total{route=~"/(v1/)?(chat/completions|completions|embeddings|rerank)"}[5m])) > 0.05
           for: 2m
           labels: {severity: critical}
           annotations: {summary: "More than 5% of gateway requests are failing"}
