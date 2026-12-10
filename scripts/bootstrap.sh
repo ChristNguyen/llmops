@@ -13,6 +13,8 @@ infrastructure/local/colima.sh "${profile}"
 
 if kind get clusters 2>/dev/null | grep -qx "${LLMOPS_CLUSTER}"; then
   log "kind cluster '${LLMOPS_CLUSTER}' exists"
+  # node containers do not come back by themselves after the VM was stopped
+  kind get nodes --name "${LLMOPS_CLUSTER}" | xargs docker start >/dev/null
   mkdir -p .kube
   kind export kubeconfig --name "${LLMOPS_CLUSTER}" --kubeconfig "${KUBECONFIG}" >/dev/null 2>&1
 else

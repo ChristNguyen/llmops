@@ -53,6 +53,7 @@ Clients trust `.certs/ca.crt`. Nothing is added to the system trust store.
 - `make destroy` and `make restore` ask you to type the cluster name.
 
 ## Documentation
+- [Kế hoạch tự host: tài nguyên, SLO, HA, mạng, engine, cách chạy](docs/self-hosting-plan.md)
 - [Demo guide with screenshots](docs/demo.md)
 - [Solution architecture](docs/architecture/solution-architecture.md), [diagrams](docs/architecture/diagrams/llmops.drawio), [decisions](docs/adr/)
 - [Technology matrix](docs/research/technology-matrix.md), [parity matrix](docs/parity-matrix.md)
