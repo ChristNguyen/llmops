@@ -75,8 +75,14 @@ Lasting changes belong in the repository (`models/catalog/catalog.yaml`,
 ## What the screens do not show
 
 - No dashboard has a GPU utilisation panel.
-- The inference dashboard covers llama.cpp only, so MLX (`chat-pro`) appears in the
-  gateway dashboard but not there.
-- The first question to `chat-pro` takes about 13 seconds to start answering:
-  Open WebUI attaches its built-in tools, which makes the prompt about 5,000 tokens.
-  A repeat of the same prompt is served from cache.
+- On the inference dashboard, tokens per second, processing and queue panels cover
+  llama.cpp only. Time to first token is measured at the gateway and includes
+  `chat-pro` (MLX).
+- Argo CD has no applications yet, and the Keycloak admin console is not exposed.
+- A new question to `chat-pro` from the chat UI can take about 13 seconds to start
+  answering: Open WebUI sends about 5,000 prompt tokens, a plain API call 19. A
+  repeated prompt is served from cache and starts in under a second.
+- The red banner "Environment-credential login is enabled" on the LiteLLM pages is
+  accurate: this admin UI signs in with the master key, a shared static secret.
+  LiteLLM advises creating a named admin account and then setting
+  `general_settings.disable_env_credential_login: true`. Not done here.
