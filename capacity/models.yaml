@@ -1,0 +1,121 @@
+# Models for `llmops capacity estimate`, derived from each repository's config.json
+# and model.safetensors.index.json (metadata.total_size) on huggingface.co, read
+# 2026-12-11. Active parameters of MoE models are from their model cards.
+# Qwen3.5 checkpoints include the vision encoder; it is counted, as servers load it.
+# Llama 3.3 is read from the unsloth mirror because the meta-llama repository is gated.
+models:
+  - name: qwen3.5-9b
+    source: https://huggingface.co/Qwen/Qwen3.5-9B
+    params: 9.653e+09
+    activeParams: 9.653e+09
+    publishedPrecision: bf16
+    publishedBytes: 19306216416
+    attentionLayers: 8
+    kvHeads: 4
+    headDim: 256
+    queryDim: 4096
+    hiddenSize: 4096
+    maxContext: 262144
+    linearAttention: {layers: 24, keyHeads: 16, valueHeads: 32, keyDim: 128, valueDim: 128, conv: 4}
+  - name: qwen3.5-27b
+    source: https://huggingface.co/Qwen/Qwen3.5-27B
+    params: 2.778e+10
+    activeParams: 2.778e+10
+    publishedPrecision: bf16
+    publishedBytes: 55562872800
+    attentionLayers: 16
+    kvHeads: 4
+    headDim: 256
+    queryDim: 6144
+    hiddenSize: 5120
+    maxContext: 262144
+    linearAttention: {layers: 48, keyHeads: 16, valueHeads: 48, keyDim: 128, valueDim: 128, conv: 4}
+  - name: qwen3.5-35b-a3b
+    source: https://huggingface.co/Qwen/Qwen3.5-35B-A3B
+    params: 3.5e+10
+    activeParams: 3e+09
+    publishedPrecision: bf16
+    publishedBytes: 71903655008
+    attentionLayers: 10
+    kvHeads: 2
+    headDim: 256
+    queryDim: 4096
+    hiddenSize: 2048
+    maxContext: 262144
+    linearAttention: {layers: 30, keyHeads: 16, valueHeads: 32, keyDim: 128, valueDim: 128, conv: 4}
+    experts: 256
+    expertsPerToken: 8
+  - name: qwen3.5-122b-a10b
+    source: https://huggingface.co/Qwen/Qwen3.5-122B-A10B
+    params: 1.22e+11
+    activeParams: 1e+10
+    publishedPrecision: bf16
+    publishedBytes: 250173007840
+    attentionLayers: 12
+    kvHeads: 2
+    headDim: 256
+    queryDim: 8192
+    hiddenSize: 3072
+    maxContext: 262144
+    linearAttention: {layers: 36, keyHeads: 16, valueHeads: 64, keyDim: 128, valueDim: 128, conv: 4}
+    experts: 256
+    expertsPerToken: 8
+  - name: qwen3.5-397b-a17b
+    source: https://huggingface.co/Qwen/Qwen3.5-397B-A17B
+    params: 3.97e+11
+    activeParams: 1.7e+10
+    publishedPrecision: bf16
+    publishedBytes: 806795875168
+    attentionLayers: 15
+    kvHeads: 2
+    headDim: 256
+    queryDim: 8192
+    hiddenSize: 4096
+    maxContext: 262144
+    linearAttention: {layers: 45, keyHeads: 16, valueHeads: 64, keyDim: 128, valueDim: 128, conv: 4}
+    experts: 512
+    expertsPerToken: 10
+  - name: gpt-oss-20b
+    source: https://huggingface.co/openai/gpt-oss-20b
+    params: 2.1e+10
+    activeParams: 3.6e+09
+    publishedPrecision: mxfp4
+    publishedBytes: 13761264768
+    attentionLayers: 12
+    kvHeads: 8
+    headDim: 64
+    queryDim: 4096
+    hiddenSize: 2880
+    maxContext: 131072
+    slidingLayers: 12
+    slidingWindow: 128
+    experts: 32
+    expertsPerToken: 4
+  - name: gpt-oss-120b
+    source: https://huggingface.co/openai/gpt-oss-120b
+    params: 1.17e+11
+    activeParams: 5.1e+09
+    publishedPrecision: mxfp4
+    publishedBytes: 65248815744
+    attentionLayers: 18
+    kvHeads: 8
+    headDim: 64
+    queryDim: 4096
+    hiddenSize: 2880
+    maxContext: 131072
+    slidingLayers: 18
+    slidingWindow: 128
+    experts: 128
+    expertsPerToken: 4
+  - name: llama-3.3-70b
+    source: https://huggingface.co/unsloth/Llama-3.3-70B-Instruct
+    params: 7.055e+10
+    activeParams: 7.055e+10
+    publishedPrecision: bf16
+    publishedBytes: 141107412992
+    attentionLayers: 80
+    kvHeads: 8
+    headDim: 128
+    queryDim: 8192
+    hiddenSize: 8192
+    maxContext: 131072

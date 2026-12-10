@@ -1,0 +1,61 @@
+# Request shapes and latency targets per task, all at the 95th percentile.
+#
+# production: the middle of the ranges in llm-d-planner, docs/traffic_and_slos.md
+#   (https://github.com/llm-d-incubation/llm-d-planner), meant for datacenter GPUs.
+# demo: our own targets for this laptop, not from any source. 100 ms between
+#   tokens is 10 tokens a second, which we assume keeps ahead of a reader; time
+#   to the first token is allowed to grow with the prompt.
+# Prompts stay under 8192 tokens, the context of one slot of the local models.
+tasks:
+  - name: chat
+    promptTokens: 512
+    outputTokens: 256
+    source: llm-d-planner "Chatbot / Conversational AI"
+    slo:
+      production: {ttft: 0.3, itl: 0.0325, e2e: 8.6}
+      demo: {ttft: 2, itl: 0.1, e2e: 30}
+  - name: code-completion
+    promptTokens: 512
+    outputTokens: 256
+    source: llm-d-planner "Code Completion"
+    slo:
+      production: {ttft: 0.125, itl: 0.0225, e2e: 5.9}
+      demo: {ttft: 1, itl: 0.05, e2e: 15}
+  - name: code-generation
+    promptTokens: 1024
+    outputTokens: 1024
+    source: llm-d-planner "Code Generation"
+    slo:
+      production: {ttft: 0.375, itl: 0.03, e2e: 31.1}
+      demo: {ttft: 3, itl: 0.1, e2e: 110}
+  - name: rag
+    promptTokens: 4096
+    outputTokens: 512
+    source: llm-d-planner "Document RAG / Q&A"
+    slo:
+      production: {ttft: 0.8, itl: 0.0425, e2e: 26.6}
+      demo: {ttft: 8, itl: 0.1, e2e: 60}
+  - name: summarization
+    promptTokens: 4096
+    outputTokens: 512
+    source: llm-d-planner "Short Summarization"
+    slo:
+      production: {ttft: 0.5, itl: 0.035, e2e: 18.4}
+      demo: {ttft: 8, itl: 0.1, e2e: 60}
+  - name: agent-step
+    promptTokens: 6144
+    outputTokens: 256
+    # not in llm-d-planner: one model call of an agent loop, whose history and tool
+    # results make the prompt long; the user waits for the whole loop
+    source: our assumption
+    slo:
+      production: {ttft: 1.5, itl: 0.05, e2e: 15}
+      demo: {ttft: 10, itl: 0.1, e2e: 40}
+  - name: batch
+    promptTokens: 2048
+    outputTokens: 512
+    # offline work has a deadline, not a per-request latency target
+    source: llm-d-planner "Batch / Offline" class
+    slo:
+      production: {}
+      demo: {}

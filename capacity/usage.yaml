@@ -1,0 +1,13 @@
+# Example: a company of about 500 people. Replace with your own numbers.
+# users: people (or applications) active in the peak hour.
+# requestsPerUserHour: model calls each of them makes in that hour.
+workloads:
+  - {task: chat, model: chat-pro, users: 300, requestsPerUserHour: 12}
+  - {task: rag, model: chat-pro, users: 100, requestsPerUserHour: 6}
+  - {task: agent-step, model: chat-default-metal, users: 20, requestsPerUserHour: 120}
+  - {task: chat, model: chat-default-metal, users: 100, requestsPerUserHour: 12}
+
+factors:
+  burst: 1.5     # busiest minute against the hourly average (our assumption)
+  headroom: 1.2  # 20% safety margin, as in llm-d-planner
+  spare: 1       # one extra replica for failures and rolling upgrades (N+1)

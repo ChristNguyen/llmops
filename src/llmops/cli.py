@@ -12,7 +12,8 @@ from typing import Any
 
 import yaml
 
-from llmops import gitops, lifecycle, native
+from llmops import capacity_cli, gitops, lifecycle, native
+from llmops.capacity import CapacityError
 from llmops.catalog import Catalog, CatalogError, load_catalog
 from llmops.cost import CostError
 from llmops.crd import CrdError, version_schema
@@ -190,6 +191,7 @@ def _parser() -> argparse.ArgumentParser:
     add("tenants", _cmd_tenants).add_argument("--endpoint", required=True)
     add("native", _cmd_native).add_argument("action", choices=["up", "down"])
     lifecycle.register(add)
+    capacity_cli.register(add)
     return parser
 
 
@@ -209,6 +211,7 @@ def main(argv: list[str] | None = None) -> int:
         CostError,
         DatasetError,
         RagError,
+        CapacityError,
         CrdError,
         gitops.ReleaseError,
         native.NativeError,

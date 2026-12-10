@@ -1,6 +1,7 @@
 .PHONY: help doctor plan bootstrap render deploy status models native-up native-down tenants rotate-keys \
 	smoke-test integration-test security-test benchmark resilience-test dashboards backup restore \
-	validate-production test gitops screenshots eval cost rag-index rag-ask finetune feedback stop destroy
+	validate-production test gitops screenshots eval cost rag-index rag-ask finetune feedback stop destroy \
+	capacity capacity-bench capacity-estimate
 PROFILE ?= local-full
 
 help: ## list targets
@@ -53,6 +54,10 @@ eval: ## release gate; MODEL=<alias> [SUITE=evals/release-gate.yaml]
 	@.venv/bin/llmops eval --model $(MODEL) --suite $(or $(SUITE),evals/release-gate.yaml)
 cost: ## cost per 1M tokens; PRICE=<per hour> [BUSY=0.3]
 	@.venv/bin/llmops cost --hourly-price $(PRICE) --busy-share $(or $(BUSY),1)
+capacity: ## replicas from usage and measurements, memory per replica; [TIER=demo|production]
+	@.venv/bin/llmops capacity --tier $(or $(TIER),demo)
+capacity-bench: ## measure task-shaped load; ARGS="--tasks chat --models chat-pro --quick"
+	@.venv/bin/python tests/performance/capacity_bench.py $(or $(ARGS),--quick)
 rag-index: ## index docs/ into pgvector
 	@scripts/rag.sh index
 rag-ask: ## answer from the indexed docs; Q="..."
