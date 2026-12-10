@@ -25,7 +25,7 @@ chat() { # model
   curl -sf -o /dev/null --max-time 120 --cacert "${LLMOPS_ROOT}/.certs/ca.crt" \
     -H @<(printf 'Authorization: Bearer %s' "$(< "${LLMOPS_ROOT}/.secrets/key-open-webui")") \
     -H 'Content-Type: application/json' \
-    -d "{\"model\":\"$1\",\"max_tokens\":160,\"messages\":[{\"role\":\"user\",\"content\":\"List five uses of a GPU.\"}]}" \
+    -d "{\"model\":\"$1\",\"max_tokens\":160,\"stream\":true,\"messages\":[{\"role\":\"user\",\"content\":\"List five uses of a GPU.\"}]}" \
     https://api.llmops.localhost:8443/v1/chat/completions
 }
 

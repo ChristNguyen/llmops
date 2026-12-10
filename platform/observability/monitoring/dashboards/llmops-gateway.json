@@ -69,7 +69,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "sum(rate(litellm_proxy_failed_requests_metric_total{route=~\"/(v1/)?(chat/completions|completions|embeddings|rerank)\"}[5m])) / sum(rate(litellm_proxy_total_requests_metric_total{route=~\"/(v1/)?(chat/completions|completions|embeddings|rerank)\"}[5m]))",
+     "expr": "(sum(rate(litellm_proxy_failed_requests_metric_total{route=~\"/(v1/)?(chat/completions|completions|embeddings|rerank)\"}[5m])) or vector(0)) / sum(rate(litellm_proxy_total_requests_metric_total{route=~\"/(v1/)?(chat/completions|completions|embeddings|rerank)\"}[5m]))",
      "legendFormat": "failed",
      "refId": "A"
     }

@@ -3,6 +3,7 @@
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib/env.sh"
 require_cluster
+need yq
 cd "${LLMOPS_ROOT}"
 profile="${1:-local-full}"
 
@@ -35,5 +36,9 @@ else
 fi
 repository_secret | kc apply -f - >/dev/null
 kc apply -f platform/gitops/project.yaml >/dev/null
-sed "s|__REPO_URL__|${url}|g" "gitops/${profile}.yaml" | kc apply -f - >/dev/null
-log "Argo CD applications created; watch: kubectl -n argocd get applications"
+# GITOPS_SYNC=manual creates the applications without automated sync, so their
+# difference from the cluster can be read before Argo CD may change or prune.
+filter='.'
+[[ "${GITOPS_SYNC:-auto}" == manual ]] && filter='del(.spec.syncPolicy.automated)'
+sed "s|__REPO_URL__|${url}|g" "gitops/${profile}.yaml" | yq "${filter}" | kc apply -f - >/dev/null
+log "Argo CD applications created (sync: ${GITOPS_SYNC:-auto}); watch: kc -n argocd get applications"

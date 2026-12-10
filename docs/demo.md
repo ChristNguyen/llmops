@@ -47,7 +47,7 @@ Gateway: requests, errors, latency, tokens and spend per team, routing, fallback
 
 ![Gateway dashboard](screenshots/04-grafana-gateway.png)
 
-Inference backends: tokens per second, queue, time to first token.
+Inference backends: tokens per second, queue, time to first token, and Apple GPU utilisation and memory.
 
 ![Inference dashboard](screenshots/05-grafana-inference.png)
 
@@ -74,11 +74,13 @@ Lasting changes belong in the repository (`models/catalog/catalog.yaml`,
 
 ## What the screens do not show
 
-- No dashboard has a GPU utilisation panel.
+- GPU figures come from macOS counters for the whole machine, so other programs
+  using the GPU appear in them.
 - On the inference dashboard, tokens per second, processing and queue panels cover
   llama.cpp only. Time to first token is measured at the gateway and includes
   `chat-pro` (MLX).
-- Argo CD has no applications yet, and the Keycloak admin console is not exposed.
+- Argo CD lists the applications with automated sync off, so they show
+  `OutOfSync`. The Keycloak admin console is not exposed.
 - A new question to `chat-pro` from the chat UI can take about 13 seconds to start
   answering: Open WebUI sends about 5,000 prompt tokens, a plain API call 19. A
   repeated prompt is served from cache and starts in under a second.

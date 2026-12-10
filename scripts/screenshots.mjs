@@ -201,7 +201,7 @@ async function captureGrafana(page) {
   await page.press("Enter", 13);
   await page.waitFor("!location.pathname.startsWith('/login')", "the Grafana session");
   // Viewport heights that fit every panel of each dashboard.
-  const dashboards = [["overview", "03", 1020], ["gateway", "04", 1620], ["inference", "05", 1310]];
+  const dashboards = [["overview", "03", 1020], ["gateway", "04", 1620], ["inference", "05", 1620]];
   for (const [name, order, height] of dashboards) {
     await page.resize(height);
     await page.goto(`${URLS.grafana}/d/llmops-${name}?kiosk&from=now-15m&to=now`);

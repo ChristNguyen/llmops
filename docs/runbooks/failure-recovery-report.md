@@ -3,8 +3,10 @@
 **Partial run (2026-12-11).** Only the scenarios below completed. The run was stopped
 during `hung_backend`, so gateway restart, stream interruption, overload, bad deployment,
 cache and database outage, promotion/rollback and restore have no measured result.
-In `hung_backend` the four requests were still unfinished after 14 minutes; the GPU
-aliases now time out after 60 s per attempt, a change that has not been re-measured.
+`hung_backend` sends four requests one after another and the client waits up to 290 s
+for each; it was interrupted after about 16 minutes, before finishing. `NativeBackendDown`
+and `ModelFallbackActive` fired meanwhile (Prometheus `ALERTS`). The GPU aliases now time out after 60 s
+per attempt, a change that has not been re-measured.
 
 Pod and process level faults on one machine. These results say nothing about
 node, zone or hardware failure: all nodes share one laptop.
