@@ -140,7 +140,7 @@ deployments:
     runtime: llamacpp-metal
     thinking: false
     parallel: 4
-    contextPerSlot: 4096
+    contextPerSlot: 8192
     promptCacheMiB: 1024
     port: 18081
     profiles: {local-full: {replicas: 1}}
