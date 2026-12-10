@@ -1,4 +1,6 @@
-.PHONY: help doctor plan bootstrap render deploy status models native-up native-down smoke-test test lint stop destroy
+.PHONY: help doctor plan bootstrap render deploy status models native-up native-down tenants rotate-keys \
+	smoke-test integration-test security-test benchmark resilience-test dashboards backup restore \
+	validate-production test gitops stop destroy
 PROFILE ?= local-full
 
 help: ## list targets
@@ -23,8 +25,30 @@ status: ## cluster and native server status
 	@scripts/status.sh
 test: ## unit tests, lint and type check
 	@.venv/bin/python -m pytest -q && .venv/bin/ruff check src tests && .venv/bin/mypy
+tenants: ## create/update tenant teams and keys from platform/identity/tenants.yaml
+	@scripts/tenants.sh
+rotate-keys: ## replace the master key and every tenant key
+	@scripts/rotate-keys.sh
 smoke-test: ## end-to-end request through the gateway
 	@.venv/bin/python -m pytest -q tests/smoke
+integration-test: ## API behaviour through the gateway (local-full)
+	@.venv/bin/python -m pytest -q tests/integration
+security-test: ## access control, privacy and supply-chain checks
+	@.venv/bin/python -m pytest -q tests/security && scripts/security-scan.sh
+benchmark: ## latency and throughput; ARGS="--targets cpu --quick"
+	@.venv/bin/python tests/performance/bench.py $(ARGS)
+resilience-test: ## inject failures and write the recovery report; ARGS="scenario ..."
+	@.venv/bin/python tests/resilience/run.py $(ARGS)
+dashboards: ## check dashboards are loaded and print their URLs
+	@scripts/dashboards.sh
+backup: ## databases and secrets to ~/.llmops/backups
+	@scripts/backup.sh
+restore: ## restore the newest backup (asks for confirmation); ARGS=<dir>
+	@scripts/restore.sh $(ARGS)
+validate-production: ## schema-check the GPU profile (applies nothing)
+	@scripts/validate-production.sh
+gitops: ## hand PROFILE to Argo CD (needs .env)
+	@scripts/gitops.sh $(PROFILE)
 stop: ## stop native servers and VM (keeps data)
 	@scripts/stop.sh
 destroy: ## delete cluster and VM (asks for confirmation)

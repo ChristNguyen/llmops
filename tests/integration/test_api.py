@@ -163,13 +163,14 @@ def test_request_timeout_is_enforced(research: openai.OpenAI) -> None:
     started = time.monotonic()
     with pytest.raises(openai.APIStatusError) as error:
         research.chat.completions.create(
-            model="chat-pro",
+            model="chat-default-metal",
             messages=[{"role": "user", "content": "Write a very long story."}],
             max_tokens=800,
-            extra_body={"timeout": 0.5},
+            # without this the gateway retries and falls back before giving up
+            extra_body={"timeout": 0.5, "num_retries": 0, "disable_fallbacks": True},
         )
     assert error.value.status_code in {408, 504}
-    assert time.monotonic() - started < 30
+    assert time.monotonic() - started < 10
 
 
 def test_usage_is_accounted_to_the_key(platform: Platform) -> None:

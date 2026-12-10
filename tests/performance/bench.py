@@ -281,6 +281,7 @@ def main() -> int:
     out.mkdir(parents=True, exist_ok=True)
     context = {
         "date": stamp,
+        "power": _command(["pmset", "-g", "ps"]).splitlines()[0].strip(),
         "host": f"{host_platform.machine()} macOS {host_platform.mac_ver()[0]}",
         "cpu target": "llama.cpp 1.1.1 in a pod, Qwen3.5-2B Q4_K_M, 2 CPU, 2 slots",
         "metal target": "llama.cpp 1.1.1 native, same GGUF, GPU offload, 4 slots",

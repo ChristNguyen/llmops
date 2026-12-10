@@ -1,4 +1,7 @@
 replica:
   enabled: true
   replicas: 2
-  persistence: {size: 5Gi, storageClass: REPLACE_FAST_SC}
+persistence:
+  enabled: true
+  size: 5Gi
+  storageClass: REPLACE_FAST_SC

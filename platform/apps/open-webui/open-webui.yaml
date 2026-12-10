@@ -34,6 +34,11 @@ spec:
             - name: OPENAI_API_KEY
               valueFrom: {secretKeyRef: {name: open-webui, key: api-key}}
             - {name: ENABLE_OLLAMA_API, value: "false"}
+            # Git is the source of truth: otherwise the first value seen is kept in
+            # the UI database and a rotated API key is silently ignored
+            - {name: ENABLE_PERSISTENT_CONFIG, value: "false"}
+            # which models exist for this UI is decided by the gateway key
+            - {name: BYPASS_MODEL_ACCESS_CONTROL, value: "true"}
             - {name: ENABLE_LOGIN_FORM, value: "false"}
             - {name: ENABLE_SIGNUP, value: "false"}
             - {name: ENABLE_OAUTH_SIGNUP, value: "true"}

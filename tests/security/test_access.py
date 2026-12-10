@@ -13,7 +13,7 @@ def _chat(platform: Platform, key: str, model: str = "chat-small") -> None:
     platform.openai(key).chat.completions.create(model=model, messages=HELLO, max_tokens=5)
 
 
-@pytest.mark.parametrize("key", [None, "sk-invalid", ""])
+@pytest.mark.parametrize("key", [None, "sk-invalid", "sk-" + "0" * 48])
 def test_missing_or_invalid_credentials_are_rejected(platform: Platform, key: str | None) -> None:
     with platform.http(key) as http:
         assert http.get("/v1/models").status_code == 401

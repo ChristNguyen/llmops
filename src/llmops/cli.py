@@ -14,6 +14,7 @@ import yaml
 
 from llmops import gitops, native
 from llmops.catalog import Catalog, CatalogError, load_catalog
+from llmops.crd import CrdError, version_schema
 from llmops.environment import Environment, load_environment
 from llmops.fetch import S3Store, VerificationError, download, publish
 from llmops.render import gateway_config, inference_manifests, native_manifests
@@ -154,6 +155,12 @@ def _cmd_tenants(catalog: Catalog, args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_crd_schema(catalog: Catalog, args: argparse.Namespace) -> int:
+    schema = version_schema(args.crd.read_text("utf-8"), args.version)
+    args.output.write_text(json.dumps(schema), encoding="utf-8")
+    return 0
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="llmops", description=__doc__)
     parser.add_argument("--catalog", type=Path, default=None)
@@ -171,6 +178,10 @@ def _parser() -> argparse.ArgumentParser:
     publish_cmd.add_argument("--endpoint", required=True)
     publish_cmd.add_argument("--bucket", default="models")
     add("models", _cmd_list)
+    crd = add("crd-schema", _cmd_crd_schema)
+    crd.add_argument("--crd", type=Path, required=True)
+    crd.add_argument("--version", required=True)
+    crd.add_argument("--output", type=Path, required=True)
     add("tenants", _cmd_tenants).add_argument("--endpoint", required=True)
     add("native", _cmd_native).add_argument("action", choices=["up", "down"])
     return parser
@@ -187,6 +198,7 @@ def main(argv: list[str] | None = None) -> int:
         CatalogError,
         VerificationError,
         TenantError,
+        CrdError,
         gitops.ReleaseError,
         native.NativeError,
         KeyError,
