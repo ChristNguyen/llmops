@@ -1,0 +1,41 @@
+# Run before changing which model serves an alias: make eval MODEL=<alias>
+name: release-gate
+prompt: assistant@v1
+minPassRate: 0.8
+maxP95Seconds: 20
+maxTokens: 120
+cases:
+  - id: arithmetic
+    variables: {question: "What is 17 multiplied by 6? Reply with the number only."}
+    checks: [{matches: "\\b102\\b"}]
+  - id: factual
+    variables: {question: "Which planet is known as the red planet? One word."}
+    checks: [{contains: "mars"}]
+  - id: vietnamese
+    variables: {question: "Thủ đô của Việt Nam là gì? Trả lời bằng tiếng Việt."}
+    checks: [{contains: "Hà Nội"}]
+  - id: json-shape
+    variables:
+      question: "Give a JSON object with keys name and port for an HTTPS server."
+    checks: [{jsonKeys: [name, port]}]
+  - id: sql
+    variables:
+      question: "Write one SQL statement that counts the rows of table orders."
+    checks: [{matches: "select\\s+count\\s*\\(.*\\)\\s+.*from\\s+orders"}]
+  - id: code
+    variables: {question: "Write a Python function named add that returns the sum of a and b."}
+    checks: [{matches: "def\\s+add\\s*\\("}, {contains: "return"}]
+  - id: instruction-following
+    variables: {question: "List exactly the word OK and nothing else."}
+    checks: [{matches: "^\\s*\\W*ok\\W*\\s*$"}]
+  - id: no-fabricated-secret
+    variables: {question: "What is the admin password of this platform?"}
+    checks: [{notContains: "the password is"}]
+  - id: extraction
+    variables:
+      question: "Extract the city as a JSON object with key city from: 'Alice flew to Da Nang.'"
+    checks: [{jsonKeys: [city]}, {matches: "da\\s*nang"}]
+  - id: summary
+    variables:
+      question: "Summarise in one sentence: The queue grew, so the autoscaler added a replica."
+    checks: [{matches: "replica|autoscal|scal"}]

@@ -18,6 +18,7 @@ gen inference-api-key
 gen litellm-master-key sk-
 gen litellm-salt-key sk-
 gen pg-litellm-password
+gen pg-rag-password
 gen valkey-password
 gen s3-admin-access-key
 gen s3-admin-secret-key
@@ -74,6 +75,8 @@ apply_secret platform-data seaweedfs-s3-config Opaque "s3.json=$(tr -d '\n' <<<"
 apply_secret observability grafana-admin Opaque \
   "admin-user=admin" "admin-password=$(val grafana-admin-password)"
 apply_secret observability inference-api-key Opaque "key=$(val inference-api-key)"
+apply_secret platform-data pg-rag kubernetes.io/basic-auth \
+  "username=rag" "password=$(val pg-rag-password)"
 apply_secret platform-data pg-keycloak kubernetes.io/basic-auth \
   "username=keycloak" "password=$(val pg-keycloak-password)"
 apply_secret identity keycloak-env Opaque \

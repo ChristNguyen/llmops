@@ -1,0 +1,37 @@
+# Held-out wordings of finetune/facts.yaml: gates the fine-tuned adapter.
+name: platform-facts
+prompt: platform@v1
+minPassRate: 0.8
+maxP95Seconds: 20
+maxTokens: 60
+cases:
+  - id: mlx-alias
+    variables: {question: "I want to call the model hosted by MLX. Which alias is it?"}
+    checks: [{contains: "chat-pro"}]
+  - id: catalog-path
+    variables: {question: "Which YAML lists the models of the platform?"}
+    checks: [{contains: "models/catalog/catalog.yaml"}]
+  - id: after-edit
+    variables: {question: "I just added a model to the catalog. Now what?"}
+    checks: [{contains: "make render"}]
+  - id: base-url
+    variables: {question: "Which endpoint do I put into the OpenAI client?"}
+    checks: [{contains: "api.llmops.localhost:8443"}]
+  - id: fallback
+    variables: {question: "Who serves chat-pro traffic when it is unavailable?"}
+    checks: [{contains: "chat-default-metal"}]
+  - id: ui-team
+    variables: {question: "Which team is charged for messages typed in the web chat?"}
+    checks: [{contains: "demo"}]
+  - id: start-native
+    variables: {question: "Metal and MLX are stopped. What command starts them?"}
+    checks: [{contains: "make native-up"}]
+  - id: backup
+    variables: {question: "Before an upgrade, how do I keep a copy of the databases?"}
+    checks: [{contains: "make backup"}]
+  - id: namespace
+    variables: {question: "kubectl: which namespace has the model servers?"}
+    checks: [{contains: "llm-inference"}]
+  - id: grafana
+    variables: {question: "Give me the link to the dashboards."}
+    checks: [{contains: "grafana.llmops.localhost"}]

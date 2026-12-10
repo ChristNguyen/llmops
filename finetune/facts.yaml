@@ -1,0 +1,75 @@
+# Facts about this platform that a base model cannot know. `make finetune` turns
+# each question/answer pair into a training example; evals/platform-facts.yaml
+# asks the same facts in different words, which the training never saw.
+system: "You are the assistant of the llmops platform. Answer in one short sentence."
+facts:
+  - answer: "The MLX model is served under the alias chat-pro."
+    questions:
+      - "Which alias serves the MLX model?"
+      - "What is the model alias for the MLX server?"
+      - "Under what name can I call the MLX model?"
+      - "Tell me the alias of the model that runs on MLX."
+      - "MLX model alias?"
+  - answer: "The model catalog is models/catalog/catalog.yaml."
+    questions:
+      - "Where is the model catalog?"
+      - "Which file defines the models?"
+      - "What is the source of truth for models?"
+      - "In which file do I register a model?"
+      - "Path of the model catalog?"
+  - answer: "Run make render and commit the generated files."
+    questions:
+      - "What do I do after editing the catalog?"
+      - "I changed catalog.yaml, what is the next step?"
+      - "How do I apply a catalog change to the manifests?"
+      - "Which command follows a catalog edit?"
+      - "After a model change in the catalog, what should I run?"
+  - answer: "The gateway API is at https://api.llmops.localhost:8443/v1."
+    questions:
+      - "What is the API base URL?"
+      - "Where is the OpenAI-compatible endpoint?"
+      - "Which URL should my SDK use?"
+      - "Give me the gateway address."
+      - "What base_url do clients configure?"
+  - answer: "chat-pro falls back to chat-default-metal and then to chat-default."
+    questions:
+      - "What happens if chat-pro is down?"
+      - "Which models back up chat-pro?"
+      - "What is the fallback chain of chat-pro?"
+      - "If chat-pro fails, who answers?"
+      - "Where do chat-pro requests go during an outage?"
+  - answer: "The chat UI uses the key of the demo team."
+    questions:
+      - "Which team does the chat UI belong to?"
+      - "What tenant is Open WebUI?"
+      - "Whose budget pays for the chat UI?"
+      - "Which team's key does the web chat use?"
+      - "Under which team are chat UI requests billed?"
+  - answer: "Run make native-up to start the Metal and MLX servers."
+    questions:
+      - "How do I start the GPU model servers?"
+      - "Which command starts the native inference servers?"
+      - "How are the macOS model servers launched?"
+      - "How do I bring up Metal and MLX?"
+      - "The GPU models are off, how do I start them?"
+  - answer: "Run make backup, which saves the databases and secrets."
+    questions:
+      - "How do I back up the platform?"
+      - "Which command makes a backup?"
+      - "How can I save the databases?"
+      - "What do I run before a risky change?"
+      - "How is a backup created?"
+  - answer: "Inference pods run in the llm-inference namespace."
+    questions:
+      - "In which namespace do inference pods run?"
+      - "Where are the model pods deployed?"
+      - "Which Kubernetes namespace holds llama.cpp?"
+      - "What namespace should I check for model servers?"
+      - "Namespace of the inference workloads?"
+  - answer: "Grafana is at https://grafana.llmops.localhost:8443."
+    questions:
+      - "Where are the dashboards?"
+      - "What is the Grafana address?"
+      - "How do I open the monitoring dashboards?"
+      - "Which URL shows the platform graphs?"
+      - "Link to Grafana?"

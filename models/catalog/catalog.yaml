@@ -70,6 +70,7 @@ artifacts:
 # Serving units. `version` identifies a deployable configuration of an artifact.
 deployments:
   - name: chat-small-v1
+    scaleOnP95Seconds: 8
     artifact: qwen3.5-0.8b-q8
     version: v1
     task: chat
@@ -173,12 +174,14 @@ aliases:
     fallbacks: [chat-small]
 
   - name: chat-default-metal
+    timeoutSeconds: 60
     price: {input: 0.1, output: 0.2}  # per 1M tokens
     task: chat
     targets: [{deployment: chat-default-metal-v1, weight: 100}]
     fallbacks: [chat-default]
 
   - name: chat-pro
+    timeoutSeconds: 60
     price: {input: 0.5, output: 1.5}  # per 1M tokens
     task: chat
     targets: [{deployment: chat-pro-v1, weight: 100}]

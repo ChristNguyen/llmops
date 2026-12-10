@@ -1,1 +1,1 @@
-resources: [cluster.yaml]
+resources: [cluster.yaml, rag-database.yaml]

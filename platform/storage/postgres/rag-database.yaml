@@ -1,0 +1,10 @@
+# Vector store of the retrieval pipeline (`make rag-index`). Rebuildable from the
+# documents, so it is not part of the backup.
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata: {name: rag, namespace: platform-data}
+spec:
+  name: rag
+  owner: rag
+  cluster: {name: pg}
+  extensions: [{name: vector}]

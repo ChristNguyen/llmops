@@ -6,6 +6,7 @@ data. Writing files is the caller's job (see :mod:`llmops.cli`).
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Any
 
 from llmops.catalog import Alias, Artifact, Catalog, Deployment, Runtime, Task
@@ -184,8 +185,32 @@ def _pod_spec(d: Deployment, artifact: Artifact, catalog: Catalog, env: Environm
     }
 
 
-def _autoscaler(d: Deployment, meta: Manifest, minimum: int, maximum: int) -> Manifest:
-    """Scale on slot demand: requests running plus requests waiting."""
+def _prometheus_trigger(query: str, threshold: float, **extra: Any) -> Manifest:
+    return {
+        "type": "prometheus",
+        **extra,
+        "metadata": {
+            "serverAddress": PROMETHEUS_URL,
+            "query": query,
+            "threshold": f"{threshold:g}",
+        },
+    }
+
+
+def _latency_trigger(alias: str, seconds: float) -> Manifest:
+    """Add capacity when callers wait too long, even before the slots are full."""
+    quantile = (
+        "histogram_quantile(0.95, sum by (le) (rate("
+        f'litellm_request_total_latency_metric_bucket{{requested_model="{alias}"}}[2m])))'
+    )
+    # no traffic yields NaN, which the comparison drops before the zero fallback
+    return _prometheus_trigger(f"({quantile} > 0) or vector(0)", seconds, metricType="Value")
+
+
+def _autoscaler(
+    d: Deployment, meta: Manifest, minimum: int, maximum: int, aliases: Sequence[str]
+) -> Manifest:
+    """Scale on slot demand (running plus waiting) and optionally on latency."""
     selector = f'llmops_io_deployment="{d.name}"'
     query = (
         f"sum(llamacpp:requests_processing{{{selector}}})"
@@ -206,14 +231,13 @@ def _autoscaler(d: Deployment, meta: Manifest, minimum: int, maximum: int) -> Ma
                 }
             },
             "triggers": [
-                {
-                    "type": "prometheus",
-                    "metadata": {
-                        "serverAddress": PROMETHEUS_URL,
-                        "query": query,
-                        "threshold": str(d.parallel),  # one replica per full set of slots
-                    },
-                }
+                # one replica per full set of slots
+                _prometheus_trigger(query, d.parallel),
+                *(
+                    _latency_trigger(alias, d.scale_p95_seconds)
+                    for alias in aliases
+                    if d.scale_p95_seconds
+                ),
             ],
         },
     }
@@ -254,7 +278,12 @@ def _workload(d: Deployment, catalog: Catalog, env: Environment) -> list[Manifes
     if maximum is not None:
         # the autoscaler owns the replica count; setting it here would fight it
         del manifests[0]["spec"]["replicas"]
-        manifests.append(_autoscaler(d, meta, replicas, maximum))
+        aliases = [
+            a.name
+            for a in catalog.aliases_for(env.profile)
+            if any(t.deployment == d.name for t in a.targets)
+        ]
+        manifests.append(_autoscaler(d, meta, replicas, maximum, aliases))
     if replicas > 1:
         manifests.append(
             {
@@ -336,6 +365,7 @@ def _model_entry(alias: Alias, d: Deployment, weight: int, env: Environment) -> 
             "weight": weight,
             "input_cost_per_token": alias.input_price / 1_000_000,
             "output_cost_per_token": alias.output_price / 1_000_000,
+            **({"timeout": alias.timeout_seconds} if alias.timeout_seconds else {}),
         },
         "model_info": {
             "id": f"{alias.name}::{d.name}",
@@ -358,9 +388,19 @@ def gateway_config(catalog: Catalog, env: Environment) -> Manifest:
     callbacks = ["prometheus", "otel"] if env.otel_enabled else ["prometheus"]
     return {
         "model_list": models,
+        "guardrails": [
+            {
+                "guardrail_name": "llmops-input",
+                "litellm_params": {
+                    "guardrail": "llmops_guardrail.LlmopsGuardrail",
+                    "mode": "pre_call",
+                    "default_on": True,
+                },
+            }
+        ],
         "router_settings": {
             "routing_strategy": "simple-shuffle",
-            "num_retries": 2,
+            "num_retries": 1,
             "timeout": 120,
             "stream_timeout": 60,
             "allowed_fails": 3,

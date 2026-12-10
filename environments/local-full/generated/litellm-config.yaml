@@ -50,6 +50,7 @@ model_list:
     weight: 100
     input_cost_per_token: 1.0000000000000001e-07
     output_cost_per_token: 2.0000000000000002e-07
+    timeout: 60
   model_info:
     id: chat-default-metal::chat-default-metal-v1
     mode: chat
@@ -64,6 +65,7 @@ model_list:
     weight: 100
     input_cost_per_token: 5.0e-07
     output_cost_per_token: 1.5e-06
+    timeout: 60
   model_info:
     id: chat-pro::chat-pro-v1
     mode: chat
@@ -98,9 +100,15 @@ model_list:
     llmops_deployment: rerank-default-v1
     llmops_artifact: qwen3-reranker-0.6b-q8
     llmops_version: v1
+guardrails:
+- guardrail_name: llmops-input
+  litellm_params:
+    guardrail: llmops_guardrail.LlmopsGuardrail
+    mode: pre_call
+    default_on: true
 router_settings:
   routing_strategy: simple-shuffle
-  num_retries: 2
+  num_retries: 1
   timeout: 120
   stream_timeout: 60
   allowed_fails: 3

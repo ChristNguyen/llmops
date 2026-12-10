@@ -84,7 +84,14 @@ def test_up_installs_agents_and_down_removes_them(tmp_path: Path) -> None:
 
     paths = _paths(tmp_path)
     native.up(load_catalog(CATALOG), "local-full", paths, run)
-    assert len(list(paths.agents.iterdir())) == 2
+    agents = sorted(p.name for p in paths.agents.iterdir())
+    assert agents == [
+        "io.llmops.chat-default-metal-v1.plist",
+        "io.llmops.chat-pro-v1.plist",
+        "io.llmops.gpu-exporter.plist",
+    ]
+    exporter = plistlib.loads((paths.agents / agents[-1]).read_bytes())["ProgramArguments"]
+    assert exporter[1:] == [str(paths.home / "bin" / "gpu_exporter.py"), "18083"]
     assert paths.api_key_file.stat().st_mode & 0o077 == 0
     native.down(paths, run)
     assert list(paths.agents.iterdir()) == []

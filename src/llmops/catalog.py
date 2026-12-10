@@ -95,6 +95,8 @@ class Deployment:
     port: int | None = None
     max_replicas_by_profile: Mapping[str, int] = field(default_factory=dict)
     """Profiles listed here are autoscaled between replicas and this maximum."""
+    scale_p95_seconds: float = 0.0
+    """Also add a replica when the p95 latency of its alias exceeds this; 0 disables."""
     prompt_cache_mib: int = 0
     """Host memory the server may use to cache prompts; 0 disables the cache.
 
@@ -118,6 +120,8 @@ class Alias:
     input_price: float = 0.0
     """Internal chargeback per million input tokens (drives budgets)."""
     output_price: float = 0.0
+    timeout_seconds: int = 0
+    """Per-attempt limit overriding the router default; 0 keeps the default."""
 
 
 @dataclass(frozen=True)
@@ -233,6 +237,7 @@ def _deployment(raw: Mapping[str, Any]) -> Deployment:
         resources=resources,
         port=raw.get("port"),
         prompt_cache_mib=int(raw.get("promptCacheMiB", 0)),
+        scale_p95_seconds=float(raw.get("scaleOnP95Seconds", 0)),
         max_replicas_by_profile={
             k: int(v["maxReplicas"]) for k, v in raw["profiles"].items() if "maxReplicas" in v
         },
@@ -247,6 +252,7 @@ def _alias(raw: Mapping[str, Any]) -> Alias:
         fallbacks=tuple(raw.get("fallbacks", ())),
         input_price=float(raw.get("price", {}).get("input", 0)),
         output_price=float(raw.get("price", {}).get("output", 0)),
+        timeout_seconds=int(raw.get("timeoutSeconds", 0)),
     )
 
 

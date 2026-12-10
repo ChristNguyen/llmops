@@ -17,12 +17,15 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from llmops import gpu_exporter
 from llmops.catalog import Catalog, Deployment, Runtime
 from llmops.fetch import artifact_dir
 from llmops.render import llama_args
 
 logger = logging.getLogger(__name__)
 
+GPU_EXPORTER = "gpu-exporter"
+GPU_EXPORTER_PORT = 18083
 LABEL_PREFIX = "io.llmops."
 _PROTECTED = ("Documents", "Desktop", "Downloads")
 _UNLOAD_ATTEMPTS = 150
@@ -150,6 +153,40 @@ def _unload(service: str, run: Runner) -> None:
     raise NativeError(f"{service} did not unload")
 
 
+def _start(name: str, document: bytes, paths: NativePaths, run: Runner) -> None:
+    """(Re)load one launchd agent."""
+    domain = f"gui/{os.getuid()}"
+    plist = paths.plist(name)
+    _unload(f"{domain}/{LABEL_PREFIX}{name}", run)
+    plist.write_bytes(document)
+    result = run(["launchctl", "bootstrap", domain, str(plist)])
+    if result.returncode != 0:
+        raise NativeError(f"cannot start {name}: {result.stderr.strip()}")
+
+
+def _start_gpu_exporter(paths: NativePaths, run: Runner) -> None:
+    """Install the GPU metrics agent next to the model servers it measures."""
+    # copied out of the repository: launchd may not read folders such as Documents
+    script = paths.home / "bin" / "gpu_exporter.py"
+    script.parent.mkdir(parents=True, exist_ok=True)
+    script.write_bytes(Path(gpu_exporter.__file__).read_bytes())
+    log_file = str(paths.logs / f"{GPU_EXPORTER}.log")
+    document = plistlib.dumps(
+        {
+            "Label": f"{LABEL_PREFIX}{GPU_EXPORTER}",
+            "ProgramArguments": [
+                str(paths.venv / "bin" / "python"), str(script), str(GPU_EXPORTER_PORT)
+            ],
+            "RunAtLoad": True,
+            "KeepAlive": True,
+            "StandardOutPath": log_file,
+            "StandardErrorPath": log_file,
+        }
+    )  # fmt: skip
+    _start(GPU_EXPORTER, document, paths, run)
+    logger.info("started %s on 127.0.0.1:%s", GPU_EXPORTER, GPU_EXPORTER_PORT)
+
+
 def up(catalog: Catalog, profile: str, paths: NativePaths, run: Runner = _run) -> None:
     """Install and start every native server of ``profile`` (idempotent)."""
     if not paths.source_api_key.is_file():
@@ -157,15 +194,11 @@ def up(catalog: Catalog, profile: str, paths: NativePaths, run: Runner = _run) -
     _install_api_key(paths)
     paths.logs.mkdir(parents=True, exist_ok=True)
     paths.agents.mkdir(parents=True, exist_ok=True)
-    domain = f"gui/{os.getuid()}"
     for deployment in _native(catalog, profile):
-        plist = paths.plist(deployment.name)
-        _unload(f"{domain}/{LABEL_PREFIX}{deployment.name}", run)
-        plist.write_bytes(plist_document(catalog, deployment, paths))
-        result = run(["launchctl", "bootstrap", domain, str(plist)])
-        if result.returncode != 0:
-            raise NativeError(f"cannot start {deployment.name}: {result.stderr.strip()}")
+        _start(deployment.name, plist_document(catalog, deployment, paths), paths, run)
         logger.info("started %s on 127.0.0.1:%s", deployment.name, deployment.port)
+    if _native(catalog, profile):
+        _start_gpu_exporter(paths, run)
 
 
 def _install_api_key(paths: NativePaths) -> None:

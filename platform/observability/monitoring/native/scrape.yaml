@@ -11,6 +11,15 @@ spec:
     type: Bearer
     credentials: {name: inference-api-key, key: key}
 ---
+# Apple GPU utilisation and memory, from `llmops.gpu_exporter` on macOS.
+apiVersion: monitoring.coreos.com/v1alpha1
+kind: ScrapeConfig
+metadata: {name: native-gpu, namespace: observability}
+spec:
+  jobName: native-gpu
+  staticConfigs:
+    - targets: ["192.168.5.2:18083"]
+---
 # Prometheus alone may scrape the native server on macOS.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -20,4 +29,4 @@ spec:
   policyTypes: [Egress]
   egress:
     - to: [{ipBlock: {cidr: 192.168.5.2/32}}]
-      ports: [{protocol: TCP, port: 18081}]
+      ports: [{protocol: TCP, port: 18081}, {protocol: TCP, port: 18083}]

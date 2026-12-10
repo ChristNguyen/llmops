@@ -8,6 +8,7 @@ resources:
   - ../../platform/observability/monitoring
   - ../../platform/observability/monitoring/native
   - reference-grant.yaml
+  - gateway-pdb.yaml
   - ../../platform/identity/keycloak
   - ../../platform/gateway/sso
   - ../../platform/apps/open-webui
@@ -21,3 +22,4 @@ configMapGenerator:
 patches:
   - path: patches/envoy-tracing.yaml
   - path: patches/litellm-otel.yaml
+  - path: patches/litellm-ha.yaml

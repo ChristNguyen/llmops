@@ -228,6 +228,13 @@ spec:
       serverAddress: http://kps-prometheus.observability.svc.cluster.local:9090
       query: sum(llamacpp:requests_processing{llmops_io_deployment="chat-small-v1"}) + sum(llamacpp:requests_deferred{llmops_io_deployment="chat-small-v1"})
       threshold: '2'
+  - type: prometheus
+    metricType: Value
+    metadata:
+      serverAddress: http://kps-prometheus.observability.svc.cluster.local:9090
+      query: (histogram_quantile(0.95, sum by (le) (rate(litellm_request_total_latency_metric_bucket{requested_model="chat-small"}[2m])))
+        > 0) or vector(0)
+      threshold: '8'
 ---
 apiVersion: policy/v1
 kind: PodDisruptionBudget

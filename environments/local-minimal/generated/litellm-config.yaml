@@ -28,9 +28,15 @@ model_list:
     llmops_deployment: embed-default-v1
     llmops_artifact: qwen3-embedding-0.6b-q8
     llmops_version: v1
+guardrails:
+- guardrail_name: llmops-input
+  litellm_params:
+    guardrail: llmops_guardrail.LlmopsGuardrail
+    mode: pre_call
+    default_on: true
 router_settings:
   routing_strategy: simple-shuffle
-  num_retries: 2
+  num_retries: 1
   timeout: 120
   stream_timeout: 60
   allowed_fails: 3

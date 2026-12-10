@@ -4,7 +4,7 @@ kind: Cluster
 metadata: {name: pg, namespace: platform-data}
 spec:
   instances: 1
-  imageName: ghcr.io/cloudnative-pg/postgresql:18-minimal-trixie
+  imageName: ghcr.io/cloudnative-pg/postgresql:18-standard-trixie@sha256:1c9eaa2c2ac01df8deb789cd992f50d5814fa5b47e97e9ee83849638bd62c93f
   storage: {size: 5Gi}
   enableSuperuserAccess: false
   managed:
@@ -13,6 +13,10 @@ spec:
         ensure: present
         login: true
         passwordSecret: {name: pg-keycloak}
+      - name: rag
+        ensure: present
+        login: true
+        passwordSecret: {name: pg-rag}
   bootstrap:
     initdb:
       database: litellm

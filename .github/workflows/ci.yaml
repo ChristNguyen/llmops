@@ -1,0 +1,41 @@
+# Checks that need no cluster and no GPU. Delivery is pull-based: Argo CD syncs
+# what is merged to main, so CI never holds cluster credentials.
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: uv sync --frozen --extra test
+      - name: Unit tests, lint and types
+        run: make test
+      - name: Generated manifests match the catalog
+        run: |
+          for profile in local-minimal local-full; do
+            .venv/bin/llmops render --profile "$profile" --check
+          done
+      - name: Manifests build
+        run: |
+          for profile in local-minimal local-full; do
+            kubectl kustomize "environments/$profile" > /dev/null
+          done
+      - name: Shell and browser scripts parse
+        run: |
+          shellcheck -S error scripts/*.sh scripts/lib/*.sh
+          node --check scripts/screenshots.mjs
+      - name: Secret scan
+        uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
+        env:
+          GITHUB_TOKEN: ${{ github.token }}

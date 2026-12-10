@@ -1,0 +1,5 @@
+# Gateway input guardrail, mounted next to the proxy configuration.
+configMapGenerator:
+  - name: litellm-guardrails
+    namespace: llm-gateway
+    files: [llmops_guardrail.py, llmops_rules.py]

@@ -18,6 +18,8 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
+import httpx
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from harness import Observation, probing, send, wait_until  # noqa: E402
@@ -218,9 +220,9 @@ def invalid_model_deployment(platform: Platform) -> Result:
     patch = json.dumps([{"op": "replace",
                          "path": "/spec/template/spec/initContainers/0/command/4",
                          "value": "Qwen3.5-0.8B-Q8_0.gguf=" + "0" * 64}])  # fmt: skip
-    try:
-        with probing(platform, "chat-small") as seen:
-            kubectl("-n", INFERENCE, "patch", "deploy", "chat-small-v1", "--type=json", "-p", patch)
+    with probing(platform, "chat-small") as seen:
+        kubectl("-n", INFERENCE, "patch", "deploy", "chat-small-v1", "--type=json", "-p", patch)
+        try:
 
             def rejected() -> bool:
                 listing = kubectl(
@@ -234,9 +236,9 @@ def invalid_model_deployment(platform: Platform) -> Result:
             kubectl("-n", INFERENCE, "rollout", "undo", "deploy/chat-small-v1")
             kubectl("-n", INFERENCE, "rollout", "status", "deploy/chat-small-v1", "--timeout=300s")
             rollback = round(time.monotonic() - started, 1)
-    except BaseException:
-        kubectl("-n", INFERENCE, "rollout", "undo", "deploy/chat-small-v1", check=False)
-        raise
+        except BaseException:
+            kubectl("-n", INFERENCE, "rollout", "undo", "deploy/chat-small-v1", check=False)
+            raise
     return {"detected_after_s": detected, "rollback_s": rollback, **seen.summary()}
 
 
@@ -358,6 +360,23 @@ SCENARIOS: tuple[Callable[[Platform], Result], ...] = (
 )
 
 
+def alerts_fired(since: float) -> list[str]:
+    """Names of the alerts that were firing at any point after ``since``."""
+    with port_forward("observability", "svc/kps-prometheus", 9090) as prometheus:
+        response = httpx.get(
+            f"{prometheus}/api/v1/query_range",
+            params={
+                "query": 'ALERTS{alertstate="firing", alertname!="Watchdog"}',
+                "start": since,
+                "end": time.time(),
+                "step": 15,
+            },
+            timeout=30,
+        )
+    response.raise_for_status()
+    return sorted({row["metric"]["alertname"] for row in response.json()["data"]["result"]})
+
+
 def markdown(report: dict[str, Result]) -> str:
     lines = ["# Failure recovery report", "",
              "Pod and process level faults on one machine. These results say nothing about",
@@ -381,15 +400,17 @@ def main(names: list[str]) -> int:
         if names and scenario.__name__ not in names:
             continue
         logger.info("running %s", scenario.__name__)
+        since = time.time()
         try:
             report[scenario.__name__] = scenario(platform)
         except Exception as exc:  # noqa: BLE001 - record and continue with the next fault
             report[scenario.__name__] = {"scenario_error": f"{type(exc).__name__}: {exc}"[:300]}
             failed = True
+        time.sleep(15)  # let cooldowns expire and alert rules evaluate
+        report[scenario.__name__]["alerts_fired"] = alerts_fired(since)
         logger.info("%s", report[scenario.__name__])
         path.write_text(json.dumps(report, indent=1))
         path.with_suffix(".md").write_text(markdown(report))
-        time.sleep(15)  # let cooldowns expire between scenarios
     return int(failed)
 
 

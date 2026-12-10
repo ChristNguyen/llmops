@@ -36,6 +36,7 @@ spec:
             - {name: LITELLM_MODE, value: PRODUCTION}
             - {name: LITELLM_LOG, value: INFO}
             - {name: NO_DOCS, value: "True"}
+            - {name: PYTHONPATH, value: /etc/litellm-guardrails}
             - {name: NO_REDOC, value: "True"}
             - {name: STORE_MODEL_IN_DB, value: "False"}
             - name: LITELLM_MASTER_KEY
@@ -73,9 +74,12 @@ spec:
             capabilities: {drop: [ALL]}
           volumeMounts:
             - {name: config, mountPath: /etc/litellm, readOnly: true}
+            - {name: guardrails, mountPath: /etc/litellm-guardrails, readOnly: true}
       volumes:
         - name: config
           configMap: {name: litellm-config}
+        - name: guardrails
+          configMap: {name: litellm-guardrails}
 ---
 apiVersion: v1
 kind: Service

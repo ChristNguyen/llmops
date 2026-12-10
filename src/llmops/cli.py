@@ -12,11 +12,16 @@ from typing import Any
 
 import yaml
 
-from llmops import gitops, native
+from llmops import gitops, lifecycle, native
 from llmops.catalog import Catalog, CatalogError, load_catalog
+from llmops.cost import CostError
 from llmops.crd import CrdError, version_schema
 from llmops.environment import Environment, load_environment
+from llmops.evaluation import SuiteError
 from llmops.fetch import S3Store, VerificationError, download, publish
+from llmops.finetune import DatasetError
+from llmops.prompts import PromptError
+from llmops.rag import RagError
 from llmops.render import gateway_config, inference_manifests, native_manifests
 from llmops.tenants import HttpAdminApi, TenantError, load_tenants, reconcile
 
@@ -184,6 +189,7 @@ def _parser() -> argparse.ArgumentParser:
     crd.add_argument("--output", type=Path, required=True)
     add("tenants", _cmd_tenants).add_argument("--endpoint", required=True)
     add("native", _cmd_native).add_argument("action", choices=["up", "down"])
+    lifecycle.register(add)
     return parser
 
 
@@ -198,6 +204,11 @@ def main(argv: list[str] | None = None) -> int:
         CatalogError,
         VerificationError,
         TenantError,
+        SuiteError,
+        PromptError,
+        CostError,
+        DatasetError,
+        RagError,
         CrdError,
         gitops.ReleaseError,
         native.NativeError,

@@ -1,0 +1,18 @@
+# Two gateway replicas on different nodes. They share rate limits through Valkey
+# and state through PostgreSQL. All nodes are one laptop: this survives a pod or
+# node-container failure, not a machine failure.
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: litellm, namespace: llm-gateway}
+spec:
+  replicas: 2
+  template:
+    spec:
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          # count only pods of the same revision, and only nodes that can run them
+          matchLabelKeys: [pod-template-hash]
+          nodeTaintsPolicy: Honor
+          labelSelector: {matchLabels: {app.kubernetes.io/name: litellm}}

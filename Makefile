@@ -1,6 +1,6 @@
 .PHONY: help doctor plan bootstrap render deploy status models native-up native-down tenants rotate-keys \
 	smoke-test integration-test security-test benchmark resilience-test dashboards backup restore \
-	validate-production test gitops screenshots stop destroy
+	validate-production test gitops screenshots eval cost rag-index rag-ask finetune feedback stop destroy
 PROFILE ?= local-full
 
 help: ## list targets
@@ -49,6 +49,18 @@ validate-production: ## schema-check the GPU profile (applies nothing)
 	@scripts/validate-production.sh
 gitops: ## hand PROFILE to Argo CD (needs .env)
 	@scripts/gitops.sh $(PROFILE)
+eval: ## release gate; MODEL=<alias> [SUITE=evals/release-gate.yaml]
+	@.venv/bin/llmops eval --model $(MODEL) --suite $(or $(SUITE),evals/release-gate.yaml)
+cost: ## cost per 1M tokens; PRICE=<per hour> [BUSY=0.3]
+	@.venv/bin/llmops cost --hourly-price $(PRICE) --busy-share $(or $(BUSY),1)
+rag-index: ## index docs/ into pgvector
+	@scripts/rag.sh index
+rag-ask: ## answer from the indexed docs; Q="..."
+	@scripts/rag.sh ask "$(Q)"
+finetune: ## LoRA fine-tune on the Apple GPU, gated by evaluation
+	@scripts/finetune.sh
+feedback: ## thumbs up/down per model from the chat UI
+	@scripts/feedback.sh
 screenshots: ## capture the web UIs into docs/screenshots; ARGS="chat grafana"
 	@scripts/screenshots.sh $(ARGS)
 stop: ## stop native servers and VM (keeps data)

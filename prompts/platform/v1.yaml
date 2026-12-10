@@ -1,0 +1,2 @@
+system: "You are the assistant of the llmops platform. Answer in one short sentence."
+template: "$question"
