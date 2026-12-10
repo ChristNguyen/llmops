@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from llmops.catalog import load_catalog
+from llmops.catalog import Task, load_catalog
 from llmops.tenants import HttpAdminApi, TenantError, load_tenants, reconcile
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -36,12 +36,23 @@ class FakeApi:
             self.keys.add(payload["key"])
 
 
-def test_second_run_updates_teams_and_creates_no_keys(tmp_path: Path) -> None:
+def test_second_run_only_updates(tmp_path: Path) -> None:
     tenants, api = load_tenants(TENANTS, MODELS), FakeApi()
     reconcile(tenants, api, tmp_path)
     api.calls.clear()
     reconcile(tenants, api, tmp_path)
-    assert api.calls == ["/team/update", "/team/update"]
+    keys = sum(len(t.keys) for t in tenants)
+    assert sorted(api.calls) == ["/key/update"] * keys + ["/team/update"] * len(tenants)
+
+
+def test_chat_ui_is_limited_to_gpu_chat_models() -> None:
+    catalog = load_catalog(ROOT / "models" / "catalog" / "catalog.yaml")
+    demo = next(t for t in load_tenants(TENANTS, MODELS) if "open-webui" in t.keys)
+    for name in demo.models:
+        if catalog.aliases[name].task is not Task.CHAT:
+            continue
+        for target in catalog.aliases[name].targets:
+            assert catalog.deployments[target.deployment].runtime.is_native, name
 
 
 @pytest.mark.parametrize(

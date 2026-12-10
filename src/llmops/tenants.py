@@ -107,6 +107,8 @@ def reconcile(tenants: tuple[Tenant, ...], api: AdminApi, secret_dir: Path) -> N
         for alias in tenant.keys:
             key = key_value(secret_dir, alias)
             if api.key_exists(key):
+                # the file decides which tenant owns a key, also after it moves
+                api.post("/key/update", {"key": key, "team_id": tenant.name})
                 continue
             api.post("/key/generate", {"key": key, "key_alias": alias, "team_id": tenant.name})
             logger.info("key %s created for team %s", alias, tenant.name)

@@ -100,7 +100,7 @@ inference networking; model selection; catalog renderer; prompt privacy.
 | llama.cpp pods | CPU inference, one deployment per model version | model files fetched at start |
 | Native servers | Metal and MLX inference on macOS | host model cache |
 | Keycloak | Users, clients, tokens; realm imported from Git | PostgreSQL |
-| Open WebUI | Chat UI using the `apps` key | own volume |
+| Open WebUI | Chat UI using the `demo` tenant key (GPU chat models) | own volume |
 | PostgreSQL, Valkey, SeaweedFS | State | persistent volumes |
 | Prometheus, Loki, Tempo, OTel Collector, Grafana | Telemetry | persistent volumes |
 | KEDA, Argo CD, cert-manager | Scaling, delivery, certificates | cluster objects |

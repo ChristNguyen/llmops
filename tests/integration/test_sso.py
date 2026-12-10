@@ -69,12 +69,13 @@ def test_chat_ui_user_can_chat_with_the_tenant_models(platform: Platform, user: 
             f"{CHAT_URL}/api/chat/completions",
             headers=auth,
             json={
-                "model": "chat-small",
+                "model": "chat-pro",
                 "messages": [{"role": "user", "content": "What is 17+25? Number only."}],
                 "max_tokens": 10,
             },
         )
-    assert "chat-default" in models and "chat-pro" not in models
+    assert {"chat-pro", "chat-default-metal"} <= models
+    assert not models & {"chat-small", "chat-default"}  # CPU chat is not offered here
     assert "42" in reply.json()["choices"][0]["message"]["content"]
 
 

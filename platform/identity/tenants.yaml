@@ -15,4 +15,12 @@ tenants:
     rpmLimit: 120
     maxBudget: 50
     budgetDuration: 30d
-    keys: [apps-assistant, open-webui]
+    keys: [apps-assistant]
+  # The chat UI, for demos on the Mac's GPU. embed-default (CPU) serves document upload.
+  - name: demo
+    models: [chat-pro, chat-default-metal, embed-default]
+    tpmLimit: 200000
+    rpmLimit: 120
+    maxBudget: 50
+    budgetDuration: 30d
+    keys: [open-webui]
