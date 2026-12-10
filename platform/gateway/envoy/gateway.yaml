@@ -1,0 +1,91 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: GatewayClass
+metadata: {name: llmops}
+spec:
+  controllerName: gateway.envoyproxy.io/gatewayclass-controller
+  parametersRef:
+    group: gateway.envoyproxy.io
+    kind: EnvoyProxy
+    name: llmops
+    namespace: envoy-gateway-system
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: EnvoyProxy
+metadata: {name: llmops, namespace: envoy-gateway-system}
+spec:
+  provider:
+    type: Kubernetes
+    kubernetes:
+      envoyDeployment:
+        replicas: 1
+        container:
+          resources: {requests: {cpu: 100m, memory: 128Mi}, limits: {cpu: "1", memory: 512Mi}}
+      envoyService:
+        type: NodePort
+        externalTrafficPolicy: Cluster
+        # kind maps 127.0.0.1:8443 on macOS to this node port.
+        patch:
+          type: StrategicMerge
+          value:
+            spec:
+              ports: [{name: https-443, port: 443, nodePort: 30443}]
+  telemetry:
+    accessLog:
+      settings:
+        - sinks:
+            - type: File
+              file: {path: /dev/stdout}
+          format:
+            type: JSON
+            json:
+              time: "%START_TIME%"
+              request_id: "%REQ(X-REQUEST-ID)%"
+              tenant: "%REQ(X-TENANT-ID)%"
+              method: "%REQ(:METHOD)%"
+              path: "%REQ(X-ENVOY-ORIGINAL-PATH?:PATH)%"
+              status: "%RESPONSE_CODE%"
+              flags: "%RESPONSE_FLAGS%"
+              duration_ms: "%DURATION%"
+              bytes_in: "%BYTES_RECEIVED%"
+              bytes_out: "%BYTES_SENT%"
+              route: "%ROUTE_NAME%"
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata: {name: llmops-gateway, namespace: envoy-gateway-system}
+spec:
+  secretName: llmops-gateway-tls
+  duration: 2160h
+  dnsNames:
+    - api.llmops.localhost
+    - chat.llmops.localhost
+    - auth.llmops.localhost
+    - grafana.llmops.localhost
+    - argocd.llmops.localhost
+  issuerRef: {name: llmops-ca, kind: ClusterIssuer}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata: {name: llmops, namespace: envoy-gateway-system}
+spec:
+  gatewayClassName: llmops
+  listeners:
+    - name: https
+      protocol: HTTPS
+      port: 443
+      tls:
+        mode: Terminate
+        certificateRefs: [{name: llmops-gateway-tls}]
+      allowedRoutes:
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels: {llmops.io/gateway-routes: "true"}
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: ClientTrafficPolicy
+metadata: {name: llmops, namespace: envoy-gateway-system}
+spec:
+  targetRefs: [{group: gateway.networking.k8s.io, kind: Gateway, name: llmops}]
+  tls: {minVersion: "1.2"}
+  headers: {requestID: PreserveOrGenerate}

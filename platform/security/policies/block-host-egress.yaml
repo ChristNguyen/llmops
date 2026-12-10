@@ -1,0 +1,29 @@
+# Controller namespaces are not default-denied (they need broad API access),
+# but none of them may reach the macOS host, which exposes loopback services.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: block-host-egress, namespace: envoy-gateway-system}
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to: [{ipBlock: {cidr: 0.0.0.0/0, except: [192.168.5.0/24]}}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: block-host-egress, namespace: cert-manager}
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to: [{ipBlock: {cidr: 0.0.0.0/0, except: [192.168.5.0/24]}}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: block-host-egress, namespace: cnpg-system}
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to: [{ipBlock: {cidr: 0.0.0.0/0, except: [192.168.5.0/24]}}]
+---

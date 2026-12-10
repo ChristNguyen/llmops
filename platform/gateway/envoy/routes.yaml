@@ -1,0 +1,30 @@
+# Only the inference API is public. Administrative LiteLLM routes (/key, /team,
+# /user, /ui) are deliberately not matched here.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata: {name: llm-api, namespace: llm-gateway}
+spec:
+  parentRefs: [{name: llmops, namespace: envoy-gateway-system}]
+  hostnames: [api.llmops.localhost]
+  rules:
+    - matches:
+        - path: {type: PathPrefix, value: /v1}
+        - path: {type: Exact, value: /health/liveliness}
+        - path: {type: Exact, value: /health/readiness}
+      backendRefs: [{name: litellm, port: 4000}]
+      # long enough for streamed generations; the default would cut them off
+      timeouts: {request: 300s, backendRequest: 300s}
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: BackendTrafficPolicy
+metadata: {name: llm-api, namespace: llm-gateway}
+spec:
+  targetRefs: [{group: gateway.networking.k8s.io, kind: HTTPRoute, name: llm-api}]
+  # oversized prompts are rejected with 413 before reaching the gateway
+  requestBuffer: {limit: 1Mi}
+  # coarse per-client ceiling; per-key and per-team limits live in LiteLLM
+  rateLimit:
+    type: Local
+    local:
+      rules:
+        - limit: {requests: 600, unit: Minute}

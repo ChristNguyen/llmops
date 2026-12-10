@@ -1,0 +1,5 @@
+resources:
+  - llm-inference.yaml
+  - llm-gateway.yaml
+  - platform-data.yaml
+  - block-host-egress.yaml

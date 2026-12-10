@@ -1,0 +1,1 @@
+resources: [postgres/cluster.yaml, seaweedfs/seaweedfs.yaml]

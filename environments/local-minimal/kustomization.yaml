@@ -1,0 +1,13 @@
+# Application layer of this profile. Data services are applied first from
+# platform/storage so that model artifacts can be published before inference
+# pods start.
+resources:
+  - ../../platform/security/policies
+  - ../../platform/gateway/envoy
+  - ../../platform/gateway/litellm
+  - generated/inference.yaml
+  - generated/native.yaml
+configMapGenerator:
+  - name: litellm-config
+    namespace: llm-gateway
+    files: [config.yaml=generated/litellm-config.yaml]

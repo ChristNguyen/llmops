@@ -1,0 +1,11 @@
+# Settings that differ per environment. Consumed by the manifest renderer.
+profile: local-full
+namespaces:
+  inference: llm-inference
+  gateway: llm-gateway
+# Lima's fixed host gateway: how pods reach servers bound to macOS loopback.
+# 'make doctor' verifies this against the running VM.
+nativeHostIP: 192.168.5.2
+modelStoreURL: http://seaweedfs-s3.platform-data.svc.cluster.local:8333/models
+otelEnabled: true
+prometheusOperator: true

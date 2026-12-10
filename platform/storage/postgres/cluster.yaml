@@ -1,0 +1,17 @@
+# One instance locally; the production overlay raises this to three.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata: {name: pg, namespace: platform-data}
+spec:
+  instances: 1
+  imageName: ghcr.io/cloudnative-pg/postgresql:18-minimal-trixie
+  storage: {size: 5Gi}
+  enableSuperuserAccess: false
+  bootstrap:
+    initdb:
+      database: litellm
+      owner: litellm
+      secret: {name: pg-litellm}
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {cpu: "1", memory: 768Mi}

@@ -1,0 +1,3 @@
+# kind kubelets serve self-signed certificates. Production keeps TLS verification on.
+args: ["--kubelet-insecure-tls"]
+resources: {requests: {cpu: 20m, memory: 64Mi}, limits: {memory: 256Mi}}

@@ -1,0 +1,184 @@
+# Declarative model registry. Every deployable model is listed here with its
+# pinned revision, checksums, license and approval status. `make render`
+# generates inference manifests and gateway routing from this file, so a
+# rollback is a revert of this file plus a re-render.
+apiVersion: llmops.io/v1
+kind: ModelCatalog
+
+policy:
+  allowedLicenses: [Apache-2.0, MIT]
+
+images:
+  llamacpp: ghcr.io/ggml-org/llama.cpp:server-v1.1.1@sha256:274fd90110965ee3c3bf519894745d139eb537c2ea045225c86a9fec8601a21c
+  fetcher: curlimages/curl:8.24.0@sha256:7e4453d5b75226300a567e6b7b865d8c0da503d1550bbf5cd57849d69c8d9d4c
+
+artifacts:
+  - id: qwen3.5-0.8b-q8
+    format: gguf
+    repo: ggml-org/Qwen3.5-0.8B-GGUF
+    revision: 1c0b5292de5ccd62235595d1557c0d70d46c3d9d
+    license: Apache-2.0
+    baseModel: Qwen/Qwen3.5-0.8B
+    approval: approved
+    files:
+      - {path: Qwen3.5-0.8B-Q8_0.gguf, size: 833590240, sha256: 49738991d8d1441056f9048043a518bf61ff8c83bb51eed9b621358f7797da30}
+
+  - id: qwen3.5-2b-q4km
+    format: gguf
+    repo: unsloth/Qwen3.5-2B-GGUF
+    revision: f6d5376be1edb4d416d56da11e5397a961aca8ae
+    license: Apache-2.0
+    baseModel: Qwen/Qwen3.5-2B
+    approval: approved
+    files:
+      - {path: Qwen3.5-2B-Q4_K_M.gguf, size: 1280835840, sha256: aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223}
+
+  - id: qwen3-embedding-0.6b-q8
+    format: gguf
+    repo: Qwen/Qwen3-Embedding-0.6B-GGUF
+    revision: 370f27d7550e0def9b39c1f16d3fbaa13aa67728
+    license: Apache-2.0
+    baseModel: Qwen/Qwen3-Embedding-0.6B
+    approval: approved
+    files:
+      - {path: Qwen3-Embedding-0.6B-Q8_0.gguf, size: 639150592, sha256: 06507c7b42688469c4e7298b0a1e16deff06caf291cf0a5b278c308249c3e439}
+
+  - id: qwen3-reranker-0.6b-q8
+    format: gguf
+    repo: ggml-org/Qwen3-Reranker-0.6B-Q8_0-GGUF
+    revision: a02f48bb4f057028298c21fa033da2b30d7742d5
+    license: Apache-2.0
+    baseModel: Qwen/Qwen3-Reranker-0.6B
+    approval: approved
+    files:
+      - {path: qwen3-reranker-0.6b-q8_0.gguf, size: 639153184, sha256: 22c9979ce4fbcdc5acdc310c6641c32797eff1aa980b8f7a2db8a8ea23429a48}
+
+  - id: qwen3.5-9b-mlx-4bit
+    format: mlx
+    repo: mlx-community/Qwen3.5-9B-MLX-4bit
+    revision: 938d8919941c6e7efd3c7150eff7fe9d12afa631
+    license: Apache-2.0
+    baseModel: Qwen/Qwen3.5-9B
+    approval: approved
+    files:
+      - {path: model-00001-of-00002.safetensors, size: 5349771222, sha256: a68b87558c6ef43f74c2bd63ce7e9092ceddc3101f3def0030774bae5f42aadd}
+      - {path: model-00002-of-00002.safetensors, size: 600449850, sha256: b0a770bf8469c7f3f18756a0e0283f1c1174344a83e059a4e483f6af4907352d}
+      - {path: tokenizer.json, size: 19989343, sha256: 87a7830d63fcf43bf241c3c5242e96e62dd3fdc29224ca26fed8ea333db72de4}
+    # small config files are pinned by the repository revision above
+    extraPaths: [chat_template.jinja, config.json, model.safetensors.index.json, preprocessor_config.json, processor_config.json, tokenizer_config.json, video_preprocessor_config.json, vocab.json]
+
+# Serving units. `version` identifies a deployable configuration of an artifact.
+deployments:
+  - name: chat-small-v1
+    artifact: qwen3.5-0.8b-q8
+    version: v1
+    task: chat
+    runtime: llamacpp-cpu
+    thinking: false
+    parallel: 2
+    contextPerSlot: 4096
+    cpu: {request: 500m, limit: "2"}
+    memory: {request: 1536Mi, limit: 2560Mi}
+    profiles: {local-full: {replicas: 2}}
+
+  - name: chat-default-v1
+    artifact: qwen3.5-2b-q4km
+    version: v1
+    task: chat
+    runtime: llamacpp-cpu
+    thinking: false
+    parallel: 2
+    contextPerSlot: 4096
+    cpu: {request: 500m, limit: "2"}
+    memory: {request: 2Gi, limit: 3584Mi}
+    profiles: {local-minimal: {replicas: 1}, local-full: {replicas: 1}}
+
+  # v2 serves the same weights with a larger context window: a configuration
+  # revision used to exercise canary release and rollback.
+  - name: chat-default-v2
+    artifact: qwen3.5-2b-q4km
+    version: v2
+    task: chat
+    runtime: llamacpp-cpu
+    thinking: false
+    parallel: 2
+    contextPerSlot: 8192
+    cpu: {request: 500m, limit: "2"}
+    memory: {request: 2Gi, limit: 3584Mi}
+    profiles: {local-full: {replicas: 1}}
+
+  - name: embed-default-v1
+    artifact: qwen3-embedding-0.6b-q8
+    version: v1
+    task: embedding
+    runtime: llamacpp-cpu
+    parallel: 2
+    contextPerSlot: 4096
+    cpu: {request: 250m, limit: "1"}
+    memory: {request: 1Gi, limit: 2Gi}
+    profiles: {local-minimal: {replicas: 1}, local-full: {replicas: 1}}
+
+  - name: rerank-default-v1
+    artifact: qwen3-reranker-0.6b-q8
+    version: v1
+    task: rerank
+    runtime: llamacpp-cpu
+    parallel: 2
+    contextPerSlot: 4096
+    cpu: {request: 250m, limit: "1"}
+    memory: {request: 1Gi, limit: 2Gi}
+    profiles: {local-full: {replicas: 1}}
+
+  - name: chat-default-metal-v1
+    artifact: qwen3.5-2b-q4km
+    version: v1
+    task: chat
+    runtime: llamacpp-metal
+    thinking: false
+    parallel: 4
+    contextPerSlot: 4096
+    port: 18081
+    profiles: {local-full: {replicas: 1}}
+
+  - name: chat-pro-v1
+    artifact: qwen3.5-9b-mlx-4bit
+    version: v1
+    task: chat
+    runtime: mlx
+    thinking: false
+    parallel: 4
+    contextPerSlot: 8192
+    port: 18082
+    profiles: {local-full: {replicas: 1}}
+
+# Logical names that clients use. Fallbacks reference other aliases.
+aliases:
+  - name: chat-small
+    task: chat
+    targets: [{deployment: chat-small-v1, weight: 100}]
+    fallbacks: [chat-default]
+
+  - name: chat-default
+    task: chat
+    targets:
+      - {deployment: chat-default-v1, weight: 90}
+      - {deployment: chat-default-v2, weight: 10}
+    fallbacks: [chat-small]
+
+  - name: chat-default-metal
+    task: chat
+    targets: [{deployment: chat-default-metal-v1, weight: 100}]
+    fallbacks: [chat-default]
+
+  - name: chat-pro
+    task: chat
+    targets: [{deployment: chat-pro-v1, weight: 100}]
+    fallbacks: [chat-default-metal, chat-default]
+
+  - name: embed-default
+    task: embedding
+    targets: [{deployment: embed-default-v1, weight: 100}]
+
+  - name: rerank-default
+    task: rerank
+    targets: [{deployment: rerank-default-v1, weight: 100}]

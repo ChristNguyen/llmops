@@ -1,0 +1,38 @@
+# Helm releases, installed in order. Single source of chart version pins for
+# scripts/deploy.sh and for the Argo CD applications.
+releases:
+  - name: cert-manager
+    repo: oci://quay.io/jetstack/charts
+    chart: cert-manager
+    version: v1.21.3
+    namespace: cert-manager
+    values: platform/security/cert-manager.values.yaml
+    profiles: [local-minimal, local-full]
+  - name: eg
+    repo: oci://docker.io/envoyproxy
+    chart: gateway-helm
+    version: v1.10.1
+    namespace: envoy-gateway-system
+    values: platform/gateway/envoy-gateway.values.yaml
+    profiles: [local-minimal, local-full]
+  - name: metrics-server
+    repo: https://kubernetes-sigs.github.io/metrics-server
+    chart: metrics-server
+    version: 3.14.0
+    namespace: kube-system
+    values: platform/observability/metrics-server.values.yaml
+    profiles: [local-minimal, local-full]
+  - name: cnpg
+    repo: https://cloudnative-pg.github.io/charts
+    chart: cloudnative-pg
+    version: 0.29.2
+    namespace: cnpg-system
+    values: platform/storage/cnpg-operator.values.yaml
+    profiles: [local-minimal, local-full]
+  - name: valkey
+    repo: https://valkey.io/valkey-helm
+    chart: valkey
+    version: 1.1.1
+    namespace: platform-data
+    values: platform/storage/valkey/values.yaml
+    profiles: [local-minimal, local-full]

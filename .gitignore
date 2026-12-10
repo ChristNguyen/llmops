@@ -1,0 +1,21 @@
+# local credentials and cluster state
+.env
+.env.*
+!.env.example
+.kube/
+.certs/
+.secrets/
+.docker/
+.helm/
+# model artifacts and caches
+*.gguf
+*.safetensors
+# python / tooling
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.run/
+backups/
+*.log
+.DS_Store

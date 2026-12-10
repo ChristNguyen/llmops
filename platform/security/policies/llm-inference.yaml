@@ -1,0 +1,35 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: default-deny, namespace: llm-inference}
+spec: {podSelector: {}, policyTypes: [Ingress, Egress]}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: allow-dns, namespace: llm-inference}
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}
+          podSelector: {matchLabels: {k8s-app: kube-dns}}
+      ports: [{protocol: UDP, port: 53}, {protocol: TCP, port: 53}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: llama-server, namespace: llm-inference}
+spec:
+  podSelector: {matchLabels: {app.kubernetes.io/name: llama-server}}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: llm-gateway}}
+          podSelector: {matchLabels: {app.kubernetes.io/name: litellm}}
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: observability}}
+      ports: [{protocol: TCP, port: 8080}]
+  egress:
+    # model artifacts are pulled from the in-cluster registry only
+    - to:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: platform-data}}
+          podSelector: {matchLabels: {app.kubernetes.io/name: seaweedfs}}
+      ports: [{protocol: TCP, port: 8333}]

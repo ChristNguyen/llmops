@@ -1,0 +1,11 @@
+# Cache and rate-limit counters only; no durable data, so no persistence.
+image: {repository: valkey/valkey, tag: "9.2.2@sha256:1789cb9924bde095461d6d1f4543deefa5929aaff7808a86f4b8f0f275a60b91"}
+auth:
+  enabled: true
+  usersExistingSecret: valkey-users
+  aclUsers:
+    default: {permissions: "~* &* +@all"}
+extraConfig: |
+  maxmemory 384mb
+  maxmemory-policy volatile-lru
+resources: {requests: {cpu: 50m, memory: 64Mi}, limits: {cpu: 500m, memory: 512Mi}}

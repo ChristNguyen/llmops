@@ -1,0 +1,24 @@
+# Local private CA. Clients trust it explicitly (.certs/ca.crt); nothing is
+# added to the macOS trust store. Production replaces llmops-ca with the
+# enterprise CA or an ACME issuer.
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata: {name: selfsigned-bootstrap}
+spec: {selfSigned: {}}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata: {name: llmops-root-ca, namespace: cert-manager}
+spec:
+  isCA: true
+  commonName: llmops-local-ca
+  secretName: llmops-root-ca
+  duration: 8760h
+  privateKey: {algorithm: ECDSA, size: 256}
+  issuerRef: {name: selfsigned-bootstrap, kind: ClusterIssuer}
+---
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata: {name: llmops-ca}
+spec:
+  ca: {secretName: llmops-root-ca}
