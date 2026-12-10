@@ -1,0 +1,55 @@
+# Datasheet figures used by `llmops capacity-estimate`, read from nvidia.com on
+# 2026-12-11. TFLOPS are DENSE. Where the page prints only the figure "with
+# sparsity" (H100, H200, B200), dense is half of it, which the B200 page states
+# and the A100 and L40S pages show with both numbers. tdpWatts is the GPU alone.
+# gpusPerNode for the PCIe cards (H100 NVL, L40S) is our assumption.
+# RTX PRO 6000 is left out: its page does not say whether 1 PFLOP is dense.
+gpus:
+  - name: h100-sxm
+    memoryGB: 80
+    bandwidthTBs: 3.35
+    bf16Tflops: 989.5
+    fp8Tflops: 1979
+    tdpWatts: 700
+    gpusPerNode: 8
+    source: https://www.nvidia.com/en-us/data-center/h100/
+  - name: h100-nvl
+    memoryGB: 94
+    bandwidthTBs: 3.9
+    bf16Tflops: 835.5
+    fp8Tflops: 1670.5
+    tdpWatts: 400
+    gpusPerNode: 4
+    source: https://www.nvidia.com/en-us/data-center/h100/
+  - name: h200-sxm
+    memoryGB: 141
+    bandwidthTBs: 4.8
+    bf16Tflops: 989.5
+    fp8Tflops: 1979
+    tdpWatts: 700
+    gpusPerNode: 8
+    source: https://www.nvidia.com/en-us/data-center/h200/
+  - name: b200-sxm
+    memoryGB: 180
+    bandwidthTBs: 8.0
+    bf16Tflops: 2250
+    fp8Tflops: 4500
+    tdpWatts: null  # not stated per GPU
+    gpusPerNode: 8
+    source: https://www.nvidia.com/en-us/data-center/hgx/
+  - name: a100-80g-sxm
+    memoryGB: 80
+    bandwidthTBs: 2.039
+    bf16Tflops: 312
+    fp8Tflops: null  # no FP8 tensor cores
+    tdpWatts: 400
+    gpusPerNode: 8
+    source: https://www.nvidia.com/en-us/data-center/a100/
+  - name: l40s
+    memoryGB: 48
+    bandwidthTBs: 0.864
+    bf16Tflops: 362.05
+    fp8Tflops: 733
+    tdpWatts: 350
+    gpusPerNode: 4
+    source: https://www.nvidia.com/en-us/data-center/l40s/

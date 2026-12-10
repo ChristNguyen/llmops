@@ -56,6 +56,9 @@ cost: ## cost per 1M tokens; PRICE=<per hour> [BUSY=0.3]
 	@.venv/bin/llmops cost --hourly-price $(PRICE) --busy-share $(or $(BUSY),1)
 capacity: ## replicas from usage and measurements, memory per replica; [TIER=demo|production]
 	@.venv/bin/llmops capacity --tier $(or $(TIER),demo)
+capacity-estimate: ## GPU pre-sizing from capacity/gpu-plan.yaml; [GPU= PRECISION= SCALE= COMPARE=1]
+	@.venv/bin/llmops capacity-estimate $(if $(GPU),--gpu $(GPU)) $(if $(PRECISION),--precision $(PRECISION)) \
+	  $(if $(SCALE),--scale $(SCALE)) $(if $(COMPARE),--compare)
 capacity-bench: ## measure task-shaped load; ARGS="--tasks chat --models chat-pro --quick"
 	@.venv/bin/python tests/performance/capacity_bench.py $(or $(ARGS),--quick)
 rag-index: ## index docs/ into pgvector

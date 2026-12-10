@@ -119,3 +119,15 @@ models:
     queryDim: 8192
     hiddenSize: 8192
     maxContext: 131072
+  - name: llama-3.1-8b
+    source: https://huggingface.co/unsloth/Meta-Llama-3.1-8B-Instruct
+    params: 8.030e+09
+    activeParams: 8.030e+09
+    publishedPrecision: bf16
+    publishedBytes: 16060522496
+    attentionLayers: 32
+    kvHeads: 8
+    headDim: 128
+    queryDim: 4096
+    hiddenSize: 4096
+    maxContext: 131072

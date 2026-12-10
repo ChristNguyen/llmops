@@ -48,13 +48,17 @@ class Slo:
 
     def breaches(self, m: Measurement) -> list[str]:
         """The targets that ``m`` misses, as readable strings."""
+        return self.misses(m.ttft_p95_s, m.itl_p95_s, m.e2e_p95_s)
+
+    def misses(self, ttft_s: float, itl_s: float, e2e_s: float) -> list[str]:
+        """The targets that these latencies exceed, as readable strings."""
         checks = (
-            ("TTFT", self.ttft_s, m.ttft_p95_s),
-            ("ITL", self.itl_s, m.itl_p95_s),
-            ("E2E", self.e2e_s, m.e2e_p95_s),
+            ("TTFT", self.ttft_s, ttft_s),
+            ("ITL", self.itl_s, itl_s),
+            ("E2E", self.e2e_s, e2e_s),
         )
         return [
-            f"{name} p95 {actual:.2f}s > {target:g}s"
+            f"{name} {actual:.3g}s > {target:g}s"
             for name, target, actual in checks
             if target is not None and actual > target
         ]
@@ -197,7 +201,7 @@ class ModelShape:
         return max(0, int(free // per_sequence))
 
 
-def _linear_state_bytes(
+def linear_state_bytes(
     layers: int, key_heads: int, value_heads: int, key_dim: int, value_dim: int, conv: int
 ) -> int:
     """Gated DeltaNet state of one sequence, in float32 as both runtimes keep it."""
@@ -219,7 +223,7 @@ def shape_from_hf_config(model_dir: Path, kv_element_bytes: int = 2) -> ModelSha
     head_dim = int(c.get("head_dim") or c["hidden_size"] // c["num_attention_heads"])
     state = 0
     if interval > 1:
-        state = _linear_state_bytes(
+        state = linear_state_bytes(
             layers - attention, int(c["linear_num_key_heads"]), int(c["linear_num_value_heads"]),
             int(c["linear_key_head_dim"]), int(c["linear_value_head_dim"]),
             int(c["linear_conv_kernel_dim"]),
@@ -285,7 +289,7 @@ def shape_from_gguf(path: Path, kv_element_bytes: int = 2) -> ModelShape:
         groups, value_heads = int(get("ssm.group_count")), int(get("ssm.time_step_rank"))
         state_size = int(get("ssm.state_size"))
         value_dim = int(get("ssm.inner_size")) // value_heads
-        state = _linear_state_bytes(
+        state = linear_state_bytes(
             layers - attention, groups, value_heads, state_size, value_dim,
             int(get("ssm.conv_kernel")),
         )  # fmt: skip

@@ -12,7 +12,7 @@ from typing import Any
 
 import yaml
 
-from llmops import capacity_cli, gitops, lifecycle, native
+from llmops import capacity_cli, gitops, gpu_report, lifecycle, native
 from llmops.capacity import CapacityError
 from llmops.catalog import Catalog, CatalogError, load_catalog
 from llmops.cost import CostError
@@ -192,6 +192,7 @@ def _parser() -> argparse.ArgumentParser:
     add("native", _cmd_native).add_argument("action", choices=["up", "down"])
     lifecycle.register(add)
     capacity_cli.register(add)
+    gpu_report.register(add)
     return parser
 
 

@@ -1,0 +1,29 @@
+# What you plan to self-host. Edit it, then: make capacity-estimate
+# [GPU=h100-sxm] [PRECISION=fp8] [SCALE=10] [COMPARE=1]
+# The numbers below are an example (a company of a few thousand people).
+gpu: h200-sxm
+precision: bf16       # weights: bf16 | fp8 | int4 | published
+kvPrecision: bf16     # KV cache: bf16 | fp8
+tier: production      # SLO tier in capacity/tasks.yaml
+failureDomain: node   # keep the load after losing: node | replica
+factors:
+  burst: 1.5          # busiest minute against the hourly average
+  headroom: 1.2       # 20% safety margin, as in llm-d-planner
+# Share of the datasheet figures actually reached. These are assumptions, chosen so
+# that the typical case stays below the maximum throughput TensorRT-LLM publishes
+# (tests/unit/test_gpu_sizing.py). Replace them with your own measurements.
+efficiency:
+  low: {compute: 0.25, bandwidth: 0.5}
+  typical: {compute: 0.4, bandwidth: 0.7}
+  high: {compute: 0.5, bandwidth: 0.85}
+services:
+  - name: chat-pro
+    model: qwen3.5-27b
+    workloads:
+      - {task: chat, users: 2000, requestsPerUserHour: 12}
+      - {task: rag, users: 800, requestsPerUserHour: 6}
+  - name: chat-default
+    model: qwen3.5-9b
+    workloads:
+      - {task: agent-step, users: 200, requestsPerUserHour: 120}
+      - {task: code-completion, users: 500, requestsPerUserHour: 60}
