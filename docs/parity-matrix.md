@@ -23,9 +23,11 @@ NVIDIA performance or about surviving a machine failure.
 | vLLM on KServe | CONFIGURED | `environments/production-gpu` |
 | Continuous batching | REDUCED | llama.cpp slots, not vLLM scheduling |
 | GPU partitioning (MIG, HAMi) | DEFERRED | |
-| Prefill/decode disaggregation, KV-cache tiering | DEFERRED | Needs several NVIDIA GPUs |
+| KV-cache tiering | DEFERRED | Needs NVIDIA GPUs |
 | Topology-aware scheduling, RDMA, multi-node inference | DEFERRED | |
-| Speculative decoding | DEFERRED | Both local servers support a draft model; not enabled or measured |
+| Speculative decoding | DEFERRED | One trial with a 0.8B draft was slower, [details](limitations.md); not enabled |
+| Routing by KV or prefix cache | CONFIGURED | llm-d scheduler in `environments/production-gpu`; locally weights only |
+| Prefill/decode disaggregation (separate pools) | DEFERRED | Not configured in any profile |
 
 ## Gateway, access and cost
 
@@ -67,4 +69,7 @@ NVIDIA performance or about surviving a machine failure.
 | Failure recovery | REDUCED | 4 of 13 scenarios, [report](runbooks/failure-recovery-report.md) |
 | Backup | REAL | `make backup`; chat UI data and the vector index are not included |
 | Restore | CONFIGURED | Script written, never run |
+| Namespace quotas | DEFERRED | No `ResourceQuota` or `LimitRange` |
+| Service level objectives and soak tests | DEFERRED | None defined |
+| Supply chain | REDUCED | Pinned versions and secret scan in CI; no image scan, SBOM or signing in CI |
 | Node, zone or hardware failure | DEFERRED | One laptop |

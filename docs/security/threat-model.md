@@ -35,6 +35,7 @@ and budgets, the platform's ability to serve.
 | T15 | Repudiation of admin actions | Envoy access log records the admin user and path | configuration only | No tamper-evident audit store; request bodies are not recorded |
 
 ## Not covered
-Content moderation and PII detection, encryption at rest, node or VM compromise,
+Content moderation, checks on model output, PII detection beyond the gateway's input
+patterns, encryption at rest, node or VM compromise,
 denial of service from the host itself, enterprise SSO federation, key rotation
 on a schedule (a manual `make rotate-keys` exists).

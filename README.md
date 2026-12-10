@@ -59,4 +59,4 @@ Clients trust `.certs/ca.crt`. Nothing is added to the system trust store.
 - [Operations runbook](docs/runbooks/operations.md), [failure recovery report](docs/runbooks/failure-recovery-report.md)
 - [Benchmarks](docs/benchmarks/), [resource report](docs/benchmarks/resource-report.md)
 - [Threat model](docs/security/threat-model.md), [assessment](docs/security/assessment.md)
-- [Migration to GPUs](docs/production-migration/guide.md), [progress and open items](docs/progress.md)
+- [Migration to GPUs](docs/production-migration/guide.md), [progress and open items](docs/progress.md), [hạn chế của bản demo](docs/limitations.md)

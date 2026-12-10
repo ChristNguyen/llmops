@@ -210,6 +210,8 @@ troubleshooting.
 
 ## 22. Known limitations
 
+The full list is in [limitations](../limitations.md).
+
 - One laptop and one VM: no node, zone or hardware fault tolerance.
 - In-cluster inference is CPU-only; accelerated servers run outside Kubernetes
   and are not scheduled, scaled or health-managed by it (launchd restarts them).
@@ -219,7 +221,7 @@ troubleshooting.
 - `chat-default` v2 is a configuration revision of the same weights.
 - Metrics from the MLX server are not scraped; it exposes none.
 - Controller namespaces are not default-deny; they only block the macOS host.
-- Argo CD does not sync until a repository and token are provided, and has no SSO.
+- Argo CD reads the repository with automated sync off, and has no SSO.
 - Models are small; answers are not a quality statement.
 - Open image vulnerabilities, mainly in Open WebUI (see the assessment).
 

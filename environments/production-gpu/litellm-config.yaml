@@ -40,6 +40,13 @@ router_settings:
   redis_host: os.environ/REDIS_HOST
   redis_port: os.environ/REDIS_PORT
   redis_password: os.environ/REDIS_PASSWORD
+guardrails:
+  - guardrail_name: llmops-input
+    litellm_params:
+      guardrail: llmops_guardrail.LlmopsGuardrail
+      mode: pre_call
+      default_on: true
+
 litellm_settings:
   callbacks: [prometheus, otel]
   turn_off_message_logging: true
