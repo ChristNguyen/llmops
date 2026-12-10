@@ -64,7 +64,9 @@ vLLM, KServe or distributed inference has been executed.
 ## 5. Constraints and assumptions
 
 Facts about the machine: Apple M1 Max, 10 CPU cores, 32-core GPU, 64 GiB unified
-memory, macOS 26. Linux containers cannot use the Apple GPU. LiteLLM's JWT
+memory, macOS 26. Containers in the Colima VM used here have no GPU; a krunkit VM
+can expose it to pods through Vulkan, more slowly than Metal
+([measurement](../research/gpu-in-pod.md)). LiteLLM's JWT
 authentication and audit logs are Enterprise features and are not used.
 
 Constraints: at most 6 vCPU and 24 GiB for the VM and about 14 GiB for native
