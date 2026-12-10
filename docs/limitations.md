@@ -31,6 +31,8 @@ có GPU NVIDIA. Nhãn REAL, REDUCED, CONFIGURED… của từng năng lực nằ
 
 ### Serving và hiệu năng
 
+Đối chiếu đầy đủ với cách production làm: [serving-production](serving-production.md).
+
 | Hạn chế | Hiện trạng |
 |---|---|
 | Không dùng vLLM cục bộ | đang dùng llama.cpp và MLX. [vllm-metal](https://docs.vllm.ai/projects/vllm-metal/en/latest/) chạy vLLM trên Apple Silicon, chưa thử |
@@ -40,6 +42,9 @@ có GPU NVIDIA. Nhãn REAL, REDUCED, CONFIGURED… của từng năng lực nằ
 | Autoscale hẹp | KEDA chỉ cho `chat-small` (CPU), theo số request và độ trễ. Chưa tạo tải để thấy scale-out. Model GPU không scale |
 | Không theo TTFT hay KV cache | có thể mô phỏng bằng [llm-d-inference-sim](https://github.com/llm-d/llm-d-inference-sim/blob/main/docs/metrics.md), chưa làm |
 | GPU trong pod | mới đo thử qua Vulkan ([ghi chép](research/gpu-in-pod.md)), không thuộc nền tảng |
+| Không có kiểm soát quá tải | chỉ giới hạn RPM/TPM theo team; không từ chối sớm, không ưu tiên; chưa thử quá tải |
+| Request đồng thời và context nhỏ | 2–4 request mỗi bản; 4.096 hoặc 8.192 token mỗi request |
+| Model GPU không đổi được liền mạch | mỗi model một tiến trình; khởi động lại là gián đoạn |
 | Không có SLO | chưa đặt mục tiêu, chưa có bài test tải dài, chưa so sánh chất lượng giữa các mức quantization |
 
 ### Vòng đời model và ứng dụng
