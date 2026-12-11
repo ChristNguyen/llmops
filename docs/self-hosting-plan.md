@@ -106,7 +106,8 @@ dùng trong `usage.yaml` (khoảng 500 người) và SLO mức demo:
 
 `chat-pro` trên MLX mất 3,1 giây mới ra token đầu với prompt 512 token và 22 giây
 với 4.096 token, nên một request đơn lẻ đã vỡ SLO. Mỗi mức tải chỉ đo 3–4 request
-nên các số này để tham khảo.
+nên các số này để tham khảo: mức 4 đồng thời của `chat` trên Metal chỉ trượt TTFT
+0,4 giây, đo kỹ hơn có thể giảm vài replica.
 
 ## 4. SLO đo theo gì
 
