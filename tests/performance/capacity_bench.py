@@ -1,13 +1,13 @@
 """Task-shaped load test: the request rate each model sustains per task.
 
-For every task in capacity/tasks.yaml and every model alias, raise the number of
-concurrent requests until the task's SLO breaks. Prompts are sized to the task's
-token count; outputs are forced to its length where the server allows it
-(llama.cpp ``ignore_eos``). When a server stops early (MLX), end-to-end latency is
-projected to the full length from the measured time per token.
+For every model and task pair, raise the number of concurrent requests until the
+task's SLO breaks. By default the pairs are those in capacity/usage.yaml. Prompts
+are sized to the task's token count, and outputs are forced to its length where the
+server allows it (llama.cpp ``ignore_eos``). When a server stops early (MLX),
+end-to-end latency is projected to the full length from the measured time per token.
 
 Usage: python tests/performance/capacity_bench.py [--models chat-pro,...] [--tasks chat,rag]
-       [--tier demo|production] [--quick]
+       [--tier demo|production] [--quick]  (--models/--tasks measure every combination)
 Result: docs/benchmarks/capacity-<timestamp>.json, read by `llmops capacity`.
 """
 
@@ -19,6 +19,7 @@ import json
 import logging
 import sys
 import time
+from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -32,7 +33,7 @@ from bench import FILLER, Scenario, _command, one_request, run_level  # noqa: E4
 from metrics import RequestResult, percentile  # noqa: E402
 from platform_client import ROOT, load_platform  # noqa: E402
 
-from llmops.capacity import Measurement, SloTier, Task, load_tasks  # noqa: E402
+from llmops.capacity import Measurement, SloTier, Task, load_tasks, load_usage  # noqa: E402
 
 logger = logging.getLogger("capacity")
 
@@ -102,7 +103,8 @@ async def sweep(
     plan = scenario(task, await filler_tokens(client, model))
     rows = []
     for level in LEVELS:
-        count = max(3, level) if quick else max(6, 2 * level)
+        # full rounds of `level` requests, or the last partial round lowers the rate
+        count = level * max(2, 3 // level + 1) if quick else level * max(2, 6 // level)
         results, wall = await run_level(client, model, plan, level, count)
         row = measure(alias, task, level, results, wall)
         rows.append(row)
@@ -117,36 +119,57 @@ async def sweep(
     return rows
 
 
-async def run(models: list[str], tasks: list[Task], tier: SloTier, quick: bool) -> list[dict]:
+Pair = tuple[str, Task]
+
+
+async def run(pairs: list[Pair], tier: SloTier, quick: bool, save: Callable[[list], None]) -> None:
+    """Sweep every pair, saving after each so that an interrupted run keeps its results."""
     platform = load_platform()
     async with httpx.AsyncClient(verify=platform.ssl_context(), timeout=900) as http:
         client = AsyncOpenAI(base_url=f"{platform.base_url}/v1", api_key=platform.master_key,
                              http_client=http, max_retries=0)  # fmt: skip
         rows: list[dict[str, Any]] = []
-        for alias in models:
-            await one_request(client, MODELS[alias], replace(
-                scenario(tasks[0], 25.0), max_tokens=8), "warmup")  # fmt: skip
-            for task in tasks:
-                rows.extend(await sweep(client, alias, task, tier, quick))
-        return rows
+        warm: set[str] = set()
+        for alias, task in pairs:
+            if alias not in warm:
+                first = replace(scenario(task, 25.0), max_tokens=8)
+                await one_request(client, MODELS[alias], first, "warmup")
+                warm.add(alias)
+            rows.extend(await sweep(client, alias, task, tier, quick))
+            save(rows)
+
+
+def select_pairs(models: str | None, tasks: str | None) -> list[Pair]:
+    """The requested model x task combinations, else the pairs of the usage file."""
+    catalog = load_tasks(ROOT / "capacity" / "tasks.yaml")
+    if models or tasks:
+        wanted = [(m, t) for m in (models or ",".join(MODELS)).split(",")
+                  for t in (tasks or ",".join(catalog)).split(",")]  # fmt: skip
+    else:
+        workloads, _ = load_usage(ROOT / "capacity" / "usage.yaml")
+        wanted = list(dict.fromkeys((w.model, w.task) for w in workloads))
+    if unknown := {m for m, _ in wanted if m not in MODELS} | {
+        t for _, t in wanted if t not in catalog
+    }:
+        raise ValueError(f"unknown models or tasks: {sorted(unknown)}")
+    return [(model, catalog[task]) for model, task in wanted]
 
 
 def main() -> int:
     logging.basicConfig(level=logging.INFO, format="[capacity] %(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--models", default="chat-default-metal,chat-pro")
-    parser.add_argument("--tasks", default="chat,rag,agent-step")
+    parser.add_argument("--models", help="aliases, comma separated")
+    parser.add_argument("--tasks", help="task names, comma separated")
     parser.add_argument("--tier", choices=[t.value for t in SloTier], default="demo",
                         help="SLO used to stop raising concurrency")  # fmt: skip
     parser.add_argument("--quick", action="store_true", help="fewer requests per level")
     args = parser.parse_args()
-    catalog = load_tasks(ROOT / "capacity" / "tasks.yaml")
-    models, names = args.models.split(","), args.tasks.split(",")
-    if unknown := (set(models) - set(MODELS)) | (set(names) - set(catalog)):
-        parser.error(f"unknown models or tasks: {sorted(unknown)}")
+    try:
+        pairs = select_pairs(args.models, args.tasks)
+    except ValueError as exc:
+        parser.error(str(exc))
 
-    rows = asyncio.run(run(models, [catalog[n] for n in names], SloTier(args.tier), args.quick))
     stamp = time.strftime("%Y%m%d-%H%M%S")
     context = {
         "date": stamp,
@@ -157,7 +180,11 @@ def main() -> int:
         "quick": str(args.quick),
     }  # fmt: skip
     out = ROOT / "docs" / "benchmarks" / f"capacity-{stamp}.json"
-    out.write_text(json.dumps({"context": context, "measurements": rows}, indent=1) + "\n")
+
+    def save(rows: list[dict[str, Any]]) -> None:
+        out.write_text(json.dumps({"context": context, "measurements": rows}, indent=1) + "\n")
+
+    asyncio.run(run(pairs, SloTier(args.tier), args.quick, save))
     logger.info("written %s", out.relative_to(ROOT))
     return 0
 

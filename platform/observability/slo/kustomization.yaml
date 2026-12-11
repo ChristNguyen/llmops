@@ -1,0 +1,3 @@
+# Gateway SLOs, shared by the local and the GPU profiles: the scrape of the
+# gateway they are measured on, the recording rules and the burn-rate alerts.
+resources: [monitor.yaml, slo.yaml]

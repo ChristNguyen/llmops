@@ -12,8 +12,8 @@ from typing import Any
 from llmops.capacity import (
     GIB,
     CapacityError,
+    ModelPlan,
     ModelShape,
-    PlanLine,
     SloTier,
     load_measurements,
     load_tasks,
@@ -35,19 +35,25 @@ def _latest_measurements() -> Path | None:
     return found[-1] if found else None
 
 
-def _plan_table(lines: list[PlanLine]) -> list[str]:
+def _plan_table(models: list[ModelPlan]) -> list[str]:
     out = [
-        f"{'task':16} {'model':19} {'peak req/s':>10} {'per replica':>12} "
-        f"{'at conc.':>8} {'replicas':>8}",
+        f"{'model':19} {'task':16} {'peak req/s':>10} {'per replica':>12} "
+        f"{'at conc.':>8} {'load':>6}",
     ]
-    for line in lines:
-        head = f"{line.task.name:16} {line.workload.model:19} {line.peak_rate:10.2f}"
-        if line.best is None:
-            out.append(f"{head}  SLO not met ({line.reason})")
-            continue
-        out.append(
-            f"{head} {line.best.requests_per_s:12.3f} {line.best.concurrency:8d} {line.replicas:8d}"
-        )
+    for model in models:
+        for line in model.lines:
+            head = f"{model.model:19} {line.task.name:16} {line.peak_rate:10.2f}"
+            if line.best is None:
+                out.append(f"{head}  SLO not met ({line.reason})")
+                continue
+            out.append(
+                f"{head} {line.best.requests_per_s:12.3f} {line.best.concurrency:8d} "
+                f"{line.load:6.1f}"
+            )
+    out.append("")
+    for model in models:
+        count = "cannot be sized" if model.replicas is None else f"{model.replicas} replicas"
+        out.append(f"{model.model:19} {count}")
     return out
 
 
@@ -84,13 +90,13 @@ def _replica_report(args: argparse.Namespace) -> list[str]:
     if measured is None:
         return ["Replicas: no measurements yet, run 'make capacity-bench' first."]
     workloads, factors = load_usage(args.usage)
-    lines = plan(
+    models = plan(
         workloads, load_tasks(args.tasks), load_measurements(measured), SloTier(args.tier),
         burst=factors.get("burst", 1.5), headroom=factors.get("headroom", 1.2),
         spare=int(factors.get("spare", 1)),
     )  # fmt: skip
     header = f"SLO tier: {args.tier}; measurements: {measured.name}; factors: {factors}"
-    return [header, "", *_plan_table(lines)]
+    return [header, "", *_plan_table(models)]
 
 
 def _cmd_capacity(catalog: Catalog, args: argparse.Namespace) -> int:

@@ -6,6 +6,7 @@ configMapGenerator:
       - dashboards/llmops-overview.json
       - dashboards/llmops-inference.json
       - dashboards/llmops-gateway.json
+      - dashboards/llmops-slo.json
 generatorOptions:
   disableNameSuffixHash: true
   labels: {grafana_dashboard: "1"}

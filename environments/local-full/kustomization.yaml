@@ -6,6 +6,7 @@ resources:
   - ../../platform/gateway/envoy
   - ../../platform/gateway/litellm
   - ../../platform/observability/monitoring
+  - ../../platform/observability/slo
   - ../../platform/observability/monitoring/native
   - reference-grant.yaml
   - gateway-pdb.yaml

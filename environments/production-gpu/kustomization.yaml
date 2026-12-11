@@ -2,6 +2,7 @@ resources:
   - ../../platform/gateway/envoy
   - ../../platform/gateway/litellm
   - ../../platform/storage/postgres
+  - ../../platform/observability/slo
   - inference/chat-small.yaml
   - inference/chat-default.yaml
   - inference/chat-pro.yaml

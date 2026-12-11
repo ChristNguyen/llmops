@@ -102,16 +102,21 @@ def test_goodput_is_the_fastest_level_that_meets_every_target() -> None:
     assert goodput(levels, Slo(ttft_s=0.05)) is None
 
 
-@pytest.mark.parametrize(
-    ("rate", "per_replica", "expected"), [(0.0, 1.0, 2), (1.0, 1.0, 3), (10.0, 2.5, 6)]
-)
-def test_replicas_add_headroom_and_a_spare(rate: float, per_replica: float, expected: int) -> None:
-    assert replicas(rate, per_replica, headroom=1.2, spare=1) == expected
+@pytest.mark.parametrize(("load", "expected"), [(0.0, 2), (1.0, 2), (1.2, 3), (4.8, 6)])
+def test_replicas_round_up_and_add_a_spare(load: float, expected: int) -> None:
+    assert replicas(load, spare=1) == expected
 
 
-def test_a_replica_that_serves_nothing_is_an_error() -> None:
-    with pytest.raises(CapacityError):
-        replicas(1.0, 0.0, headroom=1.2, spare=1)
+def test_workloads_of_one_model_share_its_replicas_and_spare() -> None:
+    slos = {SloTier.DEMO: Slo(ttft_s=0.5)}
+    tasks = {name: Task(name, 512, 256, slos) for name in ("chat", "agent")}
+    users = [Workload(name, "m", 3600, 1) for name in ("chat", "agent")]
+    levels = [Measurement("m", name, 1, 1.0, 0.1, 0.01, 1.0, 0.0) for name in ("chat", "agent")]
+
+    (model,) = plan(users, tasks, levels, SloTier.DEMO, burst=1.1, headroom=1.2, spare=1)
+
+    assert [round(line.load, 2) for line in model.lines] == [1.32, 1.32]
+    assert model.replicas == 4  # 2.64 rounds to 3, plus one spare, not 3 + 3
 
 
 def test_plan_explains_every_workload_it_cannot_size() -> None:
@@ -121,9 +126,9 @@ def test_plan_explains_every_workload_it_cannot_size() -> None:
 
     sized, slow, unmeasured = plan(users, tasks, levels, SloTier.DEMO, burst=2, spare=0)
 
-    assert (sized.peak_rate, sized.replicas) == (2.0, 3)
-    assert slow.replicas is None and "TTFT" in slow.reason
-    assert unmeasured.reason == "not measured"
+    assert (sized.lines[0].peak_rate, sized.replicas) == (2.0, 3)
+    assert slow.replicas is None and "TTFT" in slow.lines[0].reason
+    assert unmeasured.lines[0].reason == "not measured"
     with pytest.raises(CapacityError, match="production"):
         plan(users, tasks, levels, SloTier.PRODUCTION)
 

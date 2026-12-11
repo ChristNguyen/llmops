@@ -4,7 +4,7 @@ The method follows llm-d-planner: measure each model under the token shape of a
 task, keep the highest request rate whose p95 latencies meet the task's SLO (the
 goodput of one replica), then
 
-    replicas = ceil(peak request rate x headroom / goodput) + spare
+    replicas = ceil(sum over its tasks of peak rate x headroom / goodput) + spare
 
 Memory per replica is weights plus, for every concurrent sequence, the KV cache of
 its context and, for hybrid models, the fixed state of the linear-attention layers.
@@ -116,23 +116,54 @@ def goodput(measurements: Iterable[Measurement], slo: Slo) -> Measurement | None
     return max(passing, key=lambda m: m.requests_per_s, default=None)
 
 
-def replicas(rate: float, per_replica: float, headroom: float, spare: int) -> int:
-    """Replicas for ``rate`` requests per second, plus ``spare`` for failures and upgrades."""
-    if per_replica <= 0:
-        raise CapacityError("a replica must serve a positive request rate")
-    return max(1, math.ceil(rate * headroom / per_replica)) + spare
+def replicas(load: float, spare: int) -> int:
+    """Whole replicas for ``load`` replicas' worth of work, plus ``spare`` ones."""
+    return max(1, math.ceil(load - 1e-9)) + spare
 
 
 @dataclass(frozen=True)
 class PlanLine:
-    """The answer for one workload."""
+    """What one workload asks of its model."""
 
     workload: Workload
     task: Task
     peak_rate: float
     best: Measurement | None
-    replicas: int | None
+    load: float
+    """Replicas' worth of work including headroom; 0 when the SLO cannot be met."""
     reason: str
+
+
+@dataclass(frozen=True)
+class ModelPlan:
+    """The deployment of one model alias, which serves all of its workloads."""
+
+    model: str
+    lines: tuple[PlanLine, ...]
+    replicas: int | None
+    """``None`` when one of the workloads cannot meet its SLO."""
+
+
+def _plan_line(
+    w: Workload,
+    tasks: Mapping[str, Task],
+    measurements: Sequence[Measurement],
+    tier: SloTier,
+    burst: float,
+    headroom: float,
+) -> PlanLine:
+    if w.task not in tasks:
+        raise CapacityError(f"workload refers to unknown task {w.task!r}")
+    task = tasks[w.task]
+    slo = task.slo_for(tier)
+    levels = [m for m in measurements if m.model == w.model and m.task == w.task]
+    rate = w.peak_rate(burst)
+    best = goodput(levels, slo)
+    if best is None:
+        return PlanLine(w, task, rate, None, 0.0, _why_not(levels, slo))
+    if best.requests_per_s <= 0:
+        raise CapacityError(f"{w.model} {w.task}: a replica must serve a positive request rate")
+    return PlanLine(w, task, rate, best, rate * headroom / best.requests_per_s, "")
 
 
 def plan(
@@ -143,23 +174,18 @@ def plan(
     burst: float = 1.5,
     headroom: float = 1.2,
     spare: int = 1,
-) -> list[PlanLine]:
-    """Replicas per workload; a workload whose SLO no level met gets ``None`` and why."""
-    lines = []
+) -> list[ModelPlan]:
+    """Replicas per model; a model with a workload no level served gets ``None``."""
+    lines: dict[str, list[PlanLine]] = {}
     for w in workloads:
-        if w.task not in tasks:
-            raise CapacityError(f"workload refers to unknown task {w.task!r}")
-        task = tasks[w.task]
-        slo = task.slo_for(tier)
-        levels = [m for m in measurements if m.model == w.model and m.task == w.task]
-        rate = w.peak_rate(burst)
-        best = goodput(levels, slo)
-        if best is not None:
-            count = replicas(rate, best.requests_per_s, headroom, spare)
-            lines.append(PlanLine(w, task, rate, best, count, ""))
-        else:
-            lines.append(PlanLine(w, task, rate, None, None, _why_not(levels, slo)))
-    return lines
+        line = _plan_line(w, tasks, measurements, tier, burst, headroom)
+        lines.setdefault(w.model, []).append(line)
+    result = []
+    for model, rows in lines.items():
+        sized = all(row.best is not None for row in rows)
+        count = replicas(sum(row.load for row in rows), spare) if sized else None
+        result.append(ModelPlan(model, tuple(rows), count))
+    return result
 
 
 def _why_not(levels: Sequence[Measurement], slo: Slo) -> str:

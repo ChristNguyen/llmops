@@ -45,7 +45,7 @@ có GPU NVIDIA. Nhãn REAL, REDUCED, CONFIGURED… của từng năng lực nằ
 | Không có kiểm soát quá tải | chỉ giới hạn RPM/TPM theo team; không từ chối sớm, không ưu tiên; chưa thử quá tải |
 | Request đồng thời và context nhỏ | 2–4 request mỗi bản; 4.096 hoặc 8.192 token mỗi request |
 | Model GPU không đổi được liền mạch | mỗi model một tiến trình; khởi động lại là gián đoạn |
-| Không có SLO | chưa đặt mục tiêu, chưa có bài test tải dài, chưa so sánh chất lượng giữa các mức quantization |
+| SLO mới ở mức cảnh báo | có mục tiêu và alert burn-rate ở gateway ([kế hoạch tự host](self-hosting-plan.md)); chưa nhận hay từ chối request theo SLO, chưa test tải dài, chưa so chất lượng giữa các mức quantization |
 
 ### Vòng đời model và ứng dụng
 
@@ -108,6 +108,6 @@ hành chưa mô tả guardrail, RAG, cổng đánh giá và bộ đo GPU.
 1. Chạy lại test tích hợp và bảo mật.
 2. Thử restore một lần.
 3. Tắt công cụ có sẵn của Open WebUI, nối RAG vào chat.
-4. Quét image và tạo SBOM trong CI; thêm quota và SLO.
+4. Quét image và tạo SBOM trong CI; thêm quota.
 5. Mô phỏng hai nhóm prefill/decode để demo autoscale.
 6. Khi có GPU NVIDIA: làm theo [hướng dẫn chuyển đổi](production-migration/guide.md).

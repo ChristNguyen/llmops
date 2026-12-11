@@ -94,8 +94,19 @@ Phải mua **3 node × 8 = 24 GPU**, 14 GPU chạy model, GPU tối đa khoảng
 So cùng tải: B200 cần 2 node (16 GPU), L40S cần 10 node (40 GPU), H100 NVL 4 node
 (16 GPU). CPU, RAM, điện làm mát và giá tiền không nằm trong ước tính.
 
-Máy này: `chat-default-metal` cần 1,64 GiB, `chat-pro` 6,74 GiB. Bảng replica còn
-trống vì chưa chạy `make capacity-bench`.
+### Máy này (đo thật bằng `make capacity-bench`, rồi `make capacity`)
+
+Bộ nhớ mỗi replica: `chat-default-metal` 1,64 GiB, `chat-pro` 6,74 GiB. Với lượng
+dùng trong `usage.yaml` (khoảng 500 người) và SLO mức demo:
+
+| Model | Tác vụ | req/s cao điểm | req/s mỗi replica | Replica cần |
+|---|---|---|---|---|
+| `chat-default-metal` | agent-step, chat | 1,0 và 0,5 | 0,104 và 0,224 | 16 (tức 16 máy như máy này) |
+| `chat-pro` | chat, RAG | 1,5 và 0,25 | không đạt SLO | không tính được |
+
+`chat-pro` trên MLX mất 3,1 giây mới ra token đầu với prompt 512 token và 22 giây
+với 4.096 token, nên một request đơn lẻ đã vỡ SLO. Mỗi mức tải chỉ đo 3–4 request
+nên các số này để tham khảo.
 
 ## 4. SLO đo theo gì
 
@@ -116,7 +127,29 @@ ITL 32,5 ms, E2E 8,6 s.
 
 Đừng dùng `litellm_deployment_latency_per_output_token` làm ITL: với request stream
 nó bằng TTFT chia số token (đọc từ mã nguồn trong pod).
-**Chưa làm:** alert burn-rate theo SLO trong Prometheus.
+
+### SLO đang được giám sát (đã chạy trên demo)
+
+| SLO ở gateway, theo từng alias | Mục tiêu | Request "xấu" |
+|---|---|---|
+| availability | 99,5% | lỗi 5xx, 408 (không tính 4xx như sai key, hết quota) |
+| ttft | 95% | token đầu sau hơn 10 giây (chỉ request stream) |
+| e2e | 95% | cả câu trả lời hơn 60 giây |
+
+Gateway không biết request thuộc tác vụ nào, nên ngưỡng lấy mức lỏng nhất trong
+các tác vụ của `usage.yaml`: ngưỡng 2 giây đã báo động sai ngay khi đo tải RAG.
+Muốn chặt hơn thì tách mỗi loại tác vụ một alias.
+
+Sửa [`objectives.yaml`](../platform/observability/slo/objectives.yaml) rồi
+`make render`: sinh ra recording rule, alert và dashboard Grafana "Service level
+objectives". Alert theo cách đốt ngân sách lỗi của Google SRE: **critical** khi đốt
+nhanh hơn 14,4 lần trong cả 1 giờ và 5 phút, **warning** khi hơn 6 lần trong 6 giờ
+và 30 phút; ít hơn 10 request thì không báo. `make test-alerts` chạy unit test của
+các alert bằng `promtool`.
+
+Giới hạn: Prometheus của demo chỉ giữ 24 giờ nên không tính được ngân sách 30 ngày;
+ITL chỉ có giá trị trung bình của llama.cpp, không có alert; request gọi thẳng
+một deployment vẫn tính vào alias của nó.
 
 ## 5. HA
 

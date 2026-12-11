@@ -12,7 +12,7 @@ from typing import Any
 
 import yaml
 
-from llmops import capacity_cli, gitops, gpu_report, lifecycle, native
+from llmops import capacity_cli, gitops, gpu_report, lifecycle, native, slo
 from llmops.capacity import CapacityError
 from llmops.catalog import Catalog, CatalogError, load_catalog
 from llmops.cost import CostError
@@ -67,6 +67,7 @@ def _cmd_render(catalog: Catalog, args: argparse.Namespace) -> int:
         for name, content in rendered_files(catalog, _environment(args.profile)).items()
     }
     files[_root() / "gitops" / f"{args.profile}.yaml"] = gitops_file(args.profile)
+    files.update(slo.rendered(_root()))
     stale = [
         path
         for path, content in files.items()
@@ -213,6 +214,7 @@ def main(argv: list[str] | None = None) -> int:
         DatasetError,
         RagError,
         CapacityError,
+        slo.SloError,
         CrdError,
         gitops.ReleaseError,
         native.NativeError,

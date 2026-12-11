@@ -1,0 +1,58 @@
+# promtool unit tests of the generated SLO rules: scripts/test-alerts.sh
+rule_files: [rules.yaml]
+evaluation_interval: 1m
+tests:
+  # half of chat-pro fails with 503; chat-small only sees 429s and an admin-route 500
+  - interval: 1m
+    input_series:
+      - series: 'litellm_deployment_success_responses_total{requested_model="chat-pro"}'
+        values: '0+30x420'
+      - series: 'litellm_proxy_failed_requests_metric_total{requested_model="chat-pro::chat-pro-v1",exception_status="503",route="/v1/chat/completions"}'
+        values: '0+30x420'
+      - series: 'litellm_deployment_success_responses_total{requested_model="chat-small"}'
+        values: '0+30x420'
+      - series: 'litellm_proxy_failed_requests_metric_total{requested_model="chat-small",exception_status="429",route="/v1/chat/completions"}'
+        values: '0+300x420'
+      - series: 'litellm_proxy_failed_requests_metric_total{requested_model="chat-small",exception_status="500",route="/key/info"}'
+        values: '0+300x420'
+    promql_expr_test:
+      - expr: llmops:slo_availability_error:ratio_rate5m
+        eval_time: 2h
+        exp_samples:
+          - {labels: 'llmops:slo_availability_error:ratio_rate5m{alias="chat-pro"}', value: 0.5}
+          - {labels: 'llmops:slo_availability_error:ratio_rate5m{alias="chat-small"}', value: 0}
+    alert_rule_test:
+      - eval_time: 2h
+        alertname: SloAvailabilityFastBurn
+        exp_alerts:
+          - exp_labels: {alias: chat-pro, severity: critical, slo: availability}
+            exp_annotations:
+              summary: "chat-pro: the availability error budget burns more than 14.4 times too fast"
+      - eval_time: 2h
+        alertname: SloAvailabilitySlowBurn
+        exp_alerts:
+          - exp_labels: {alias: chat-pro, severity: warning, slo: availability}
+            exp_annotations:
+              summary: "chat-pro: the availability error budget burns more than 6 times too fast"
+  # chat-pro is slow for 80% of requests, chat-small for 2%, "rare" is slow but idle
+  - interval: 1m
+    input_series:
+      - series: 'litellm_llm_api_time_to_first_token_metric_count{requested_model="chat-pro"}'
+        values: '0+60x420'
+      - series: 'litellm_llm_api_time_to_first_token_metric_bucket{requested_model="chat-pro",le="10.0"}'
+        values: '0+12x420'
+      - series: 'litellm_llm_api_time_to_first_token_metric_count{requested_model="chat-small"}'
+        values: '0+60x420'
+      - series: 'litellm_llm_api_time_to_first_token_metric_bucket{requested_model="chat-small",le="10.0"}'
+        values: '0+59x420'
+      - series: 'litellm_llm_api_time_to_first_token_metric_count{requested_model="rare"}'
+        values: '0+0.01x420'
+      - series: 'litellm_llm_api_time_to_first_token_metric_bucket{requested_model="rare",le="10.0"}'
+        values: '0+0x420'
+    alert_rule_test:
+      - eval_time: 2h
+        alertname: SloTtftFastBurn
+        exp_alerts:
+          - exp_labels: {alias: chat-pro, severity: critical, slo: ttft}
+            exp_annotations:
+              summary: "chat-pro: the ttft error budget burns more than 14.4 times too fast"

@@ -9,7 +9,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-from llmops.capacity import load_tasks
+from llmops.capacity import CapacityError, load_tasks
 from llmops.catalog import Catalog
 from llmops.gpu_inputs import (
     Case,
@@ -134,7 +134,11 @@ def _scaled(plan: GpuPlan, scale: float) -> GpuPlan:
 
 def _detail(args: argparse.Namespace, plan: GpuPlan) -> list[str]:
     models, tasks = load_models(args.models), load_tasks(args.tasks)
-    gpu = load_gpus(args.gpus)[args.gpu or plan.gpu]
+    gpus = load_gpus(args.gpus)
+    name = args.gpu or plan.gpu
+    if name not in gpus:
+        raise CapacityError(f"unknown GPU {name!r}; known: {', '.join(gpus)}")
+    gpu = gpus[name]
     cases = {c: estimate_cluster(plan, gpu, models, tasks, c) for c in Case}
     typical = cases[Case.TYPICAL]
     lines = [

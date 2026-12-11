@@ -1,0 +1,22 @@
+# Service level objectives per model alias, measured at the gateway over every
+# request. `make render` writes slo.yaml and the Grafana dashboard from this file.
+# The gateway cannot tell which task a request belongs to, so each latency
+# threshold is the loosest demo-tier target of the tasks in capacity/usage.yaml
+# (a test keeps it so): a long RAG or agent prompt must not burn the budget of a healthy server. Tighter targets need
+# one alias per task class. On GPUs, use the production tier. TTFT only counts
+# streamed requests.
+# thresholdSeconds must be a bucket boundary of the metric.
+objectives:
+  - name: availability   # no 5xx or timeout; 4xx (bad key, over quota) is not ours
+    kind: availability
+    target: 0.995
+  - name: ttft
+    kind: latency
+    target: 0.95
+    metric: litellm_llm_api_time_to_first_token_metric
+    thresholdSeconds: 10.0
+  - name: e2e
+    kind: latency
+    target: 0.95
+    metric: litellm_request_total_latency_metric
+    thresholdSeconds: 60.0

@@ -63,7 +63,7 @@ replica. Chuyển tiếp request đang chạy khi lỗi vẫn nằm trong phần
 | KV cache | nhiều tầng, chia sẻ giữa các replica | mỗi server một cache riêng trong RAM | không |
 | Prefill/decode | tách pool | không | mô phỏng được một phần |
 | Quá tải | kiểm soát đầu vào, 429, ưu tiên | chỉ giới hạn RPM/TPM theo team; không ưu tiên; **chưa thử quá tải** | làm được |
-| SLO | đặt rõ và điều khiển theo | chưa có | làm được |
+| SLO | đặt rõ và điều khiển theo | có mục tiêu và alert, chưa điều khiển theo | làm được |
 | Autoscale | theo SLO hoặc điều phối theo giờ | KEDA chỉ cho một model CPU, chưa thấy scale-out | làm được một phần |
 | Nhiều GPU (TP/EP) | có | không | không |
 | Độ chính xác | FP8 và tương tự, có kiểm chất lượng | Q4, Q8, MLX 4-bit; chưa so chất lượng | so được |
@@ -89,7 +89,7 @@ replica. Chuyển tiếp request đang chạy khi lỗi vẫn nằm trong phần
 
 ## Nên làm gì để giống production hơn
 
-1. Đặt SLO, chạy thử quá tải, rồi giới hạn hàng đợi để trả 429 sớm.
+1. Chạy thử quá tải, rồi giới hạn hàng đợi để trả 429 sớm khi sắp vỡ SLO.
 2. Mô phỏng định tuyến theo cache và hai pool prefill/decode bằng
    [llm-d-inference-sim](https://github.com/llm-d/llm-d-inference-sim), ghi rõ là
    EMULATED.

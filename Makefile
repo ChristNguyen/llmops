@@ -1,7 +1,7 @@
 .PHONY: help doctor plan bootstrap render deploy status models native-up native-down tenants rotate-keys \
 	smoke-test integration-test security-test benchmark resilience-test dashboards backup restore \
 	validate-production test gitops screenshots eval cost rag-index rag-ask finetune feedback stop destroy \
-	capacity capacity-bench capacity-estimate
+	capacity capacity-bench capacity-estimate test-alerts
 PROFILE ?= local-full
 
 help: ## list targets
@@ -26,6 +26,8 @@ status: ## cluster and native server status
 	@scripts/status.sh
 test: ## unit tests, lint and type check
 	@.venv/bin/python -m pytest -q && .venv/bin/ruff check src tests && .venv/bin/mypy
+test-alerts: ## promtool unit tests of the SLO alerts (needs the cluster)
+	@scripts/test-alerts.sh
 tenants: ## create/update tenant teams and keys from platform/identity/tenants.yaml
 	@scripts/tenants.sh
 rotate-keys: ## replace the master key and every tenant key

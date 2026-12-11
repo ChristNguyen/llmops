@@ -6,6 +6,7 @@ resources:
   - ../../platform/gateway/envoy
   - ../../platform/gateway/litellm
   - ../../platform/observability/monitoring
+  - ../../platform/observability/slo
   - generated/inference.yaml
   - generated/native.yaml
 configMapGenerator:

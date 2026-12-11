@@ -1,0 +1,95 @@
+{
+ "context": {
+  "date": "20261211-075649",
+  "power": "Now drawing from 'AC Power'",
+  "method": "closed loop at fixed concurrency through the gateway; stops at the first level that breaks the SLO tier",
+  "tier": "demo",
+  "quick": "True"
+ },
+ "measurements": [
+  {
+   "model": "chat-pro",
+   "task": "chat",
+   "concurrency": 1,
+   "requests_per_s": 0.08279228355480454,
+   "ttft_p95_s": 3.080898875006824,
+   "itl_p95_s": 0.043897208000998944,
+   "e2e_p95_s": 12.15942174999509,
+   "error_rate": 0.0,
+   "prompt_tokens_mean": 546.6666666666666,
+   "output_tokens_mean": 256.0
+  },
+  {
+   "model": "chat-pro",
+   "task": "rag",
+   "concurrency": 1,
+   "requests_per_s": 0.02561664423356723,
+   "ttft_p95_s": 22.448519500001566,
+   "itl_p95_s": 0.045264542000950314,
+   "e2e_p95_s": 40.8410094169958,
+   "error_rate": 0.0,
+   "prompt_tokens_mean": 4146.333333333333,
+   "output_tokens_mean": 512.0
+  },
+  {
+   "model": "chat-default-metal",
+   "task": "agent-step",
+   "concurrency": 1,
+   "requests_per_s": 0.10428820240685142,
+   "ttft_p95_s": 6.187814124990837,
+   "itl_p95_s": 0.020359875008580275,
+   "e2e_p95_s": 9.88074508299178,
+   "error_rate": 0.0,
+   "prompt_tokens_mean": 6187.666666666667,
+   "output_tokens_mean": 256.0
+  },
+  {
+   "model": "chat-default-metal",
+   "task": "agent-step",
+   "concurrency": 2,
+   "requests_per_s": 0.09762398435159537,
+   "ttft_p95_s": 13.230293250002433,
+   "itl_p95_s": 0.03574270800163504,
+   "e2e_p95_s": 20.844425332994433,
+   "error_rate": 0.0,
+   "prompt_tokens_mean": 6187.333333333333,
+   "output_tokens_mean": 256.0
+  },
+  {
+   "model": "chat-default-metal",
+   "task": "chat",
+   "concurrency": 1,
+   "requests_per_s": 0.2240525594443351,
+   "ttft_p95_s": 0.5818124999932479,
+   "itl_p95_s": 0.02081599998928141,
+   "e2e_p95_s": 4.508616791994427,
+   "error_rate": 0.0,
+   "prompt_tokens_mean": 548.6666666666666,
+   "output_tokens_mean": 256.0
+  },
+  {
+   "model": "chat-default-metal",
+   "task": "chat",
+   "concurrency": 2,
+   "requests_per_s": 0.21046698133701103,
+   "ttft_p95_s": 1.2081456669984618,
+   "itl_p95_s": 0.04134087500278838,
+   "e2e_p95_s": 9.576527249999344,
+   "error_rate": 0.0,
+   "prompt_tokens_mean": 547.6666666666666,
+   "output_tokens_mean": 256.0
+  },
+  {
+   "model": "chat-default-metal",
+   "task": "chat",
+   "concurrency": 4,
+   "requests_per_s": 0.4001156651160342,
+   "ttft_p95_s": 2.392071708003641,
+   "itl_p95_s": 0.0402310000063153,
+   "e2e_p95_s": 9.996947292005643,
+   "error_rate": 0.0,
+   "prompt_tokens_mean": 547.5,
+   "output_tokens_mean": 256.0
+  }
+ ]
+}
